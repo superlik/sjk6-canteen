@@ -21,7 +21,7 @@
     .login h2 { text-align:center; margin-bottom:1.5rem; color:var(--primary); }
     .login label { display:block; margin-bottom:.4rem; font-weight:500; }
     .login input { width:100%; padding:.5rem; border:1px solid var(--border); border-radius:6px; margin-bottom:.8rem; }
-    .login button { width:100%; padding:.6rem; background:var(--primary); color:#fff; border:none; border-radius:6px; font-size:.95rem; cursor:pointer; }
+    .login button { width:100%; padding:.6rem; background:var(--primary); color:#fff; border:none; border-radius:6x; font-size:.95rem; cursor:pointer; }
     .login button:hover { background:var(--primary-dark); }
     .login .small { font-size:.8rem; color:var(--muted); margin-top:.5rem; text-align:center; }
     .orders { margin-top:2rem; }
@@ -77,6 +77,7 @@
     <ul>
       <li class="active" id="tabOrdersBtn">Orders</li>
       <li id="tabMenuBtn">Menu</li>
+      <li id="tabKitchenBtn">Kitchen</li>
     </ul>
   </nav>
 
@@ -94,6 +95,21 @@
         </table>
       </div>
       <p id="ordersEmpty" style="color:var(--muted);">No orders yet.</p>
+    </section>
+
+    <!-- Kitchen tab -->
+    <section id="tabKitchen" class="card" style="display:none;">
+      <h2>Kitchen Totals</h2>
+      <p>Items from confirmed & collected orders (paid):</p>
+      <div id="kitchenTotals" style="overflow-x:auto;">
+        <table class="kitchen-table">
+          <thead><tr>
+            <th>Item</th><th>Qty Ordered (Paid)</th><th># Orders</th>
+          </tr></thead>
+          <tbody id="kitchenBody"></tbody>
+        </table>
+      </div>
+      <p id="kitchenEmpty" style="color:var(--muted); text-align:center; margin:1rem 0;">No paid orders yet.</p>
     </section>
 
     <!-- Menu tab -->
@@ -128,7 +144,7 @@ let ordersState = [];
 let menuState = [];
 
 // -------- Helpers --------
-function escape(s){ return String(s||'').replace(/[&<>"']/g,c=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":"&#39;"}[c]) ); }
+function escape(s){ return String(s||'').replace(/[&<>\"']/g,c=>({ '&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":\"&#39;\"}[c]) ); }
 function money(n){ return '$' + Number(n||0).toFixed(2); }
 
 // -------- Login --------
@@ -149,6 +165,7 @@ async function doLogin(){
 function showTab(tab){
   document.getElementById('tabOrders').style.display = tab==='orders' ? 'block' : 'none';
   document.getElementById('tabMenu').style.display = tab==='menu' ? 'block' : 'none';
+  document.getElementById('tabKitchen').style.display = tab==='kitchen' ? 'block' : 'none';
   document.querySelectorAll('nav li').forEach(li=>{
     li.classList.toggle('active', li.id === ('tab'+tab.charAt(0).toUpperCase()+tab.slice(1)+'Btn'));
   });
@@ -163,18 +180,16 @@ function modeIndicate(){
 
 // -------- Init --------
 async function initApp(){
-  // demo if not configured
   const configured = window.FIREBASE_ENABLED && window.FIREBASE_CONFIG && window.FIREBASE_CONFIG.apiKey;
   if (!configured) {
     document.getElementById('loginScreen').style.display = 'block';
     document.getElementById('appScreen').style.display = 'none';
     document.getElementById('loginMsg').innerHTML =
-      'Firebase not configured.<br>Open <code>firebase-config.js</code>, paste your config, set <code>FIREBASE_ENABLED = true</code>.';
+      'Firebase not configured.<br>Open <code>firebase-config.js</code>, paste your config, set <code>FIREWARE_ENABLED = true</code>.';
     return;
   }
   db = firebaseInit.db;
   auth = firebaseInit.auth;
-  // auth state listener
   await new Promise(resolve => firebaseInit.onAuth((user) => { currentUser = user; resolve(); }));
   if (currentUser) {
     document.getElementById('loginScreen').style.display = 'none';
@@ -191,10 +206,8 @@ async function initApp(){
 // -------- Orders --------
 async function loadData(){
   if (!db) return;
-  // live menu listener
+  firebaseInit.watchOrders((orders) => { ordersState = orders; renderOrders(); renderKitchen(); });
   firebaseInit.watchMenu((list) => { menuState = list; renderMenu(); });
-  // live orders listener
-  firebaseInit.watchOrders((orders) => { ordersState = orders; renderOrders(); });
 }
 
 function renderOrders(){
@@ -218,10 +231,8 @@ function renderOrders(){
       <td style="max-width:240px;">${escape(items)}</td>
       <td>${money(o.total||0)}</td>
       <td><span class="status-badge ${cls}">${status}</span></td>
-      <td>
-        <select class="status-select" data-id="${o.id}" value="${escape(status)}"><option value="pending">Pending</option><option value="confirmed">Confirmed</option><option value="collected">Collected</option><option value="cancelled">Cancelled</option></select>
-        <button class="save-status" data-id="${o.id}">Save</button>
-      </td>`;
+      <td><select class="status-select" data-id="${o.id}" value="${escape(status)}"><option value="pending">Pending</option><option value="confirmed">Confirmed</option><option value="collected">Collected</option><option value="cancelled">Cancelled</option></select></td>
+      <td><button class="save-status" data-id="${o.id}">Save</button></td>`;
     body.appendChild(tr);
   });
   document.querySelectorAll('.save-status').forEach(btn=>{
@@ -236,47 +247,103 @@ function renderOrders(){
   });
 }
 
-// -------- Menu --------
-async function saveMenuItemsToFirestore(){
-  // sync edited fields into menuState
-  const rows = document.querySelectorAll('.menu-row');
-  rows.forEach((row, idx) => {
-    const inpName = row.querySelector('.inp-name').value.trim();
-    const inpPrice = parseFloat(row.querySelector('.inp-price').value || 0);
-    const inpDesc = row.querySelector('.inp-desc').value.trim();
-    const inpImg = row.querySelector('.inp-img').value.trim();
-    const cb = row.querySelector('.inp-available-cb').checked;
-    if (menuState[idx]) {
-      menuState[idx].name = inpName;
-      menuState[idx].price = inpPrice;
-      menuState[idx].desc = inpDesc;
-      menuState[idx].img = inpImg;
-      menuState[idx].available = cb;
-    }
-  });
-
-  if (CONFIG.DEMO_MODE || !CONFIG.API_URL) {
-    // handled by addMenuItem flow below
-    return;
-  }
-
-  // Save all items to Firestore
-  const batch = writeBatch(db);
-  menuState.forEach(item => {
-    const ref = item.id && item.id.startsWith('item-')
-      ? doc(db, 'menu', item.id)
-      : doc(collection(db, 'menu'));
-    batch.set(ref, {
-      name: item.name || '',
-      price: Number(item.price) || 0,
-      desc: item.desc || '',
-      img: item.img || '',
-      available: item.available !== false
+function renderKitchen(){
+  const body = document.getElementById('kitchenBody');
+  const empty = document.getElementById('kitchenEmpty');
+  // aggregate from ordersState where status is 'confirmed' or 'collected'
+  const paidStatuses = ['confirmed','collected'];
+  const totals = {}; // itemId -> {qty: number, orderCount: number}
+  const orderCount = {};
+  const list = ordersState.slice().reverse();
+  if (!list.length){ empty.style.display='block'; body.innerHTML=''; return; }
+  empty.style.display='none';
+  list.forEach(o=>{
+    if (!paidStatuses.includes((o.status||'').toLowerCase())) return;
+    // each item in o.items
+    const items = o.items || [];
+    items.forEach(item=>{
+      const id = item.id||(o.id||'');
+      const qty = Number(item.qty||0);
+      if (!totals[id]) { totals[id] = {qty:0, orderCount:0}; }
+      totals[id].qty += qty;
+      totals[id].orderCount += 1;
     });
   });
-  await batch.commit();
+  // build a lookup for item name from menuState
+  const nameMap = {};
+  menuState.forEach(m=>{ nameMap[m.id] = m.name || 'Unknown'; });
+  // render
+  body.innerHTML = '';
+  const rows = Object.keys(totals).map(id=>{
+    const totalQty = totals[id].qty;
+    const orderCnt = totals[id].orderCount;
+    const name = nameMap[id] || 'Unknown';
+    return `<tr><td>${escape(name)}</td><td>${totalQty}</td><td>${orderCnt}</td></tr>`;
+  });
+  if (!rows.length){ body.innerHTML='<tr><td colspan="3" style="text-align:center;color:var(--muted);">No paid orders yet.</td></tr>'; }
+  else { body.innerHTML = rows.join(''); }
 }
 
+// -------- Login --------
+async function doLogin(){
+  const email = document.getElementById('email').value.trim();
+  const pwd = document.getElementById('password').value.trim();
+  const msgEl = document.getElementById('loginMsg');
+  if (!email || !pwd) { msgEl.textContent='Enter email and password.'; return; }
+  msgEl.textContent = '';
+  try {
+    await firebaseInit.signIn(email, pwd);
+    msgEl.textContent = 'Logged in!';
+    initApp();
+  } catch(err){ msgEl.textContent = 'Login failed: ' + err.message; }
+}
+
+// -------- Tabs --------
+function showTab(tab){
+  document.getElementById('tabOrders').style.display = tab==='orders' ? 'block' : 'none';
+  document.getElementById('tabMenu').style.display = tab==='menu' ? 'block' : 'none';
+  document.getElementById('tabKitchen').style.display = tab==='kitchen' ? 'block' : 'none';
+  document.querySelectorAll('nav li').forEach(li=>{
+    li.classList.toggle('active', li.id === ('tab'+tab.charAt(0).toUpperCase()+tab.slice(1)+'Btn'));
+  });
+}
+
+// -------- Mode indicator --------
+function modeIndicate(){
+  const el = document.getElementById('modeInd');
+  if (window.FIREBASE_ENABLED) { el.className='mode-indicator live'; el.textContent='Live mode'; }
+  else { el.className='mode-indicator demo'; el.textContent='Demo mode'; }
+}
+
+// -------- Init --------
+async function initApp(){
+  const configured = window.FIREBASE_ENABLED && window.FIREBASE_CONFIG && window.FIREBASE_CONFIG.apiKey;
+  if (!configured) {
+    document.getElementById('loginScreen').style.display = 'block';
+    document.getElementById('appScreen').style.display = 'none';
+    document.getElementById('loginMsg').innerHTML =
+      'Firebase not configured.<br>Open <code>firebase-config.js</code>, paste your config, set <code>FIREWARE_ENABLED = true</code>.';
+    return;
+  }
+  db = firebaseInit.db;
+  auth = firebaseInit.auth;
+  await new Promise(resolve => firebaseInit.onAuth((user) => { currentUser = user; resolve(); }));
+  if (currentUser) {
+    document.getElementById('loginScreen').style.display = 'none';
+    document.getElementById('appScreen').style.display = 'block';
+    modeIndicate();
+    loadData();
+  } else {
+    document.getElementById('loginScreen').style.display = 'block';
+    document.getElementById('appScreen').style.display = 'none';
+    document.getElementById('loginMsg').textContent = 'Not signed in.';
+  }
+}
+
+// -------- Orders --------
+// (renderOrders and loadData as above)
+
+// -------- Menu --------
 function renderMenu(){
   const container = document.getElementById('menuList');
   container.innerHTML = '';
@@ -316,11 +383,9 @@ function renderMenu(){
       msgEl.style.display='block'; msgEl.style.color='var(--primary-dark)'; msgEl.textContent='Uploading photo...';
       try {
         const url = await uploadPhotoAndGetUrl(file, itemId);
-        // sync into menuState
         const item = menuState.find(m=>m.id===itemId);
         if (item) item.img = url;
         renderMenu();
-        // also auto-save to Firestore
         await saveMenuItemsToFirestore();
         msgEl.textContent='✅ Photo uploaded & saved';
       } catch(err){
@@ -330,26 +395,11 @@ function renderMenu(){
       setTimeout(()=>{msgEl.style.display='none';},3000);
     };
   });
-  document.querySelectorAll('.del-btn').forEach(btn=>{
-    btn.onclick = ()=>{ removeMenuItem(btn.dataset.id); };
-  });
 }
 
 function removeMenuItem(id){
   menuState = menuState.filter(m=>m.id!==id);
   renderMenu();
-}
-
-// upload photo to Firebase Storage, return download URL
-async function uploadPhotoAndGetUrl(file, itemId){
-  if (!file) return '';
-  try {
-    const url = await firebaseInit.uploadMenuImage(file, itemId);
-    return url || '';
-  } catch(err){
-    console.error('Photo upload error:', err);
-    return '';
-  }
 }
 
 function addMenuItem(){
@@ -373,8 +423,6 @@ document.getElementById('seedMenuBtn').onclick = async () => {
   if (menuState && menuState.length) { msgEl.textContent = 'Menu already has items.'; return; }
   try {
     await firebaseInit.seedMenu(window.MENU_DATA||[]);
-    // get the seeded items from Firestore via listener (watchMenu already populates menuState)
-    // but trigger render now
     menuState = window.MENU_DATA.map(m=>({...m, id: 'item-'+Math.random().toString(36).slice(2)}));
     renderMenu();
     msgEl.textContent = '✅ Default menu seeded successfully!';
@@ -389,10 +437,10 @@ document.getElementById('seedMenuBtn').onclick = async () => {
 document.getElementById('loginBtn').addEventListener('click', doLogin);
 document.getElementById('tabOrdersBtn').addEventListener('click', ()=>showTab('orders'));
 document.getElementById('tabMenuBtn').addEventListener('click', ()=>showTab('menu'));
+document.getElementById('tabKitchenBtn').addEventListener('click', ()=>showTab('kitchen'));
 document.getElementById('addMenuItemBtn').addEventListener('click', addMenuItem);
 
-// Init
-initApp();
+// save-menu auto-bound via seedMenuBtn.onclick
 </script>
 
 </body>
