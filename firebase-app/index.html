@@ -115,9 +115,13 @@
     menuState = list;
     const grid = document.getElementById('menuGrid');
     grid.innerHTML = '';
+    const now = new Date();
     list.forEach(item => {
+      // Skip items that are unavailable OR expired
+      const expired = item.expiresAt && new Date(item.expiresAt) < now;
+      if (item.available === false || expired) return;
       const c = document.createElement('div');
-      c.className = 'menu-card' + (item.available === false ? ' unavailable' : '');
+      c.className = 'menu-card';
       c.innerHTML = `
         <div class="img-wrap"><img src="${item.img||''}" alt="${item.name}" loading="lazy"></div>
         <span class="name">${item.name}</span>
