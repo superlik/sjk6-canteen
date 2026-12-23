@@ -1,0 +1,16 @@
+/*
+  Cloud Storage Security Rules for SJK6 Canteen
+  -------------------------------------------------
+  Firebase Console → Storage → Rules → Replace all rules
+-------------------------------------------------- */
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Menu item images: anyone can read, authenticated users can upload/delete
+    match /menu-images/{allPaths=**} {
+      allow read: if true;
+      allow write: if request.auth != null;
+    }
+  }
+}
