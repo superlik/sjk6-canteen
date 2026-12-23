@@ -1170,6 +1170,13 @@ $('copyUidBtn').addEventListener('click', () => {
   );
 });
 
+// Tab switching
+$('tabOrdersBtn').addEventListener('click', () => showTab('orders'));
+$('tabKitchenBtn').addEventListener('click', () => showTab('kitchen'));
+$('tabMenuBtn').addEventListener('click', () => showTab('menu'));
+$('tabStudentsBtn').addEventListener('click', () => showTab('students'));
+$('tabSettingsBtn').addEventListener('click', () => showTab('settings'));
+
 ['filterStatus','filterPayment'].forEach(id => $(id).addEventListener('change', renderOrders));
 $('searchBox').addEventListener('input', renderOrders);
 
