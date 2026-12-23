@@ -1,10 +1,7 @@
 /*
   Firestore Security Rules — SJK6 Canteen (Per-Day Model)
-  - Admin check: email allowlist OR custom claim OR admins/{uid}
-  - Orders: create validated; admin-only read/update/delete + secret cancel
-  - Students: public only with {name,class,active} keys
-  - Config read public; write admin only
-  - Deadline enforcement via serveMidnight/deadlineMs + schedule config numeric fields
+  Admin = email allowlist OR admin custom claim OR admins/{uid} doc.
+  Deploy: Firebase Console → Firestore → Rules → paste → Publish
 */
 rules_version = '2';
 
@@ -19,26 +16,17 @@ service cloud.firestore {
       );
     }
 
-    // ---- Schedule config helpers ----
-    // Expect config/schedule doc with: cutoffTime:'HH:MM', daysBefore:0, cutoffMinutes:540, canteenWhatsApp:'6011...', closedDates:[], orderingPaused:false
-    function cfg() { return get(/databases/$(database)/documents/config/schedule).data; }
+    function cfg() {
+      return get(/databases/$(database)/documents/config/schedule).data;
+    }
 
-    // Deadline ms = serveMidnight - daysBefore*86400000 + cutoffMinutes*60000
     function deadlineMs(serveMidnight) {
       return serveMidnight
         - (cfg().get('daysBefore', 0) * 86400000)
         + (cfg().get('cutoffMinutes', 540) * 60000);
     }
 
-    // Accept only serveMidnight within ±14 days of now (prevents far-future faking)
-    function serveMidnightRecentlyCreated(serveMidnight) {
-      const now = request.time.toMillis();
-      return serveMidnight >= now - 14*86400000 && serveMidnight <= now + 14*86400000;
-    }
-
-    // ---- Order create validation: keys required + sensible ranges ----
     function isValidOrderCreate() {
-      // Must contain ALL these keys (extra keys allowed)
       return request.resource.data.keys().hasAll(
         ['day', 'serveDate', 'items', 'total', 'studentName', 'parentName', 'remarks',
          'secret', 'serveMidnight', 'deadlineMs', 'orderNo']
@@ -60,55 +48,42 @@ service cloud.firestore {
       && request.resource.data.secret.size() >= 16
       && request.resource.data.serveMidnight is number
       && request.resource.data.deadlineMs is number
-      && serveMidnightRecentlyCreated(request.resource.data.serveMidnight)
+      && request.resource.data.serveMidnight >= request.time.toMillis() - 14 * 86400000
+      && request.resource.data.serveMidnight <= request.time.toMillis() + 14 * 86400000
       && request.resource.data.total > 0;
     }
 
-    // ---- Menu ----
     match /menu/{menuDoc} {
       allow read: if true;
       allow create, update, delete: if isAdmin();
     }
 
-    // ---- Orders ----
     match /orders/{orderDoc} {
-      // Create: validate all required payload fields
       allow create: if isValidOrderCreate();
-
-      // Read: admin only
       allow read: if isAdmin();
-
-      // Update: admin OR cancel-by-secret for pending orders still before deadline
       allow update: if isAdmin() || (
-        // Must be cancelling (not adding other fields)
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','cancelledAt','cancelNote'])
         && request.resource.data.status == 'cancelled'
         && request.resource.data.secret == resource.data.secret
-        && !('cancelledAt' in resource.data)  // can't double-cancel
+        && !('cancelledAt' in resource.data)
         && request.time.toMillis() <= deadlineMs(resource.data.serveMidnight)
       );
-
-      // Delete: admin only
       allow delete: if isAdmin();
     }
 
-    // ---- Config ----
     match /config/{configDoc} {
       allow read: if true;
       allow write: if isAdmin();
     }
 
-    // ---- Students ----
     match /students/{studentDoc} {
-      // Public can read ONLY docs with no sensitive fields (no parentEmail, etc.)
       allow read: if isAdmin() || resource.data.keys().hasOnly(['name','class','active']);
       allow create, update, delete: if isAdmin();
     }
 
-    // ---- Admins registry ----
     match /admins/{uid} {
       allow read: if request.auth != null && request.auth.uid == uid;
-      allow write: if false;   // manage in console / Admin SDK only
+      allow write: if false;
     }
   }
 }

@@ -1,8 +1,6 @@
 rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
-    // ---- Helper: admin check ----
-    // Admin if ANY of: email allowlist, custom claim, or admins/{uid} doc.
     function isAdmin() {
       return request.auth != null && (
         request.auth.token.email in ['for8verlik@gmail.com'] ||
@@ -10,17 +8,12 @@ service firebase.storage {
         firestore.exists(/databases/(default)/documents/admins/$(request.auth.uid))
       );
     }
-
-    // ---------- Menu images ----------
-    // Anyone can view photos; only admins can upload (with limits).
     match /menu-images/{allPaths=**} {
       allow read: if true;
       allow write: if isAdmin()
-                   && request.resource.size <= 5 * 1024 * 1024        // max 5 MB
+                   && request.resource.size <= 5 * 1024 * 1024
                    && request.resource.contentType.matches('image/(jpeg|png|gif|webp)');
     }
-
-    // Deny everything else.
     match /{allPaths=**} {
       allow read, write: if false;
     }
