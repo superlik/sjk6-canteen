@@ -303,7 +303,7 @@
     for (const [id,q] of Object.entries(cart)) {
       if (!q) continue;
       const it = menuState.find(i=>i.id===id);
-      if (it) { items.push({name:it.name, price:it.price, qty:q}); total += it.price*q; }
+      if (it) { items.push({ id: it.id, name: it.name, price: it.price, qty: q }); total += it.price*q; }
     }
     if (!items.length) { showToast('Please add at least one item', 'error'); return; }
 

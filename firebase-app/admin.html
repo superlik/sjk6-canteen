@@ -203,11 +203,14 @@
 
     <!-- Orders tab -->
     <section id="tabOrders" class="card" role="tabpanel" aria-labelledby="tabOrdersBtn" style="display:block;">
-      <h2>Orders</h2>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap;margin-bottom:.75rem;">
+        <h2 style="margin:0;">Orders</h2>
+        <button type="button" id="exportCsvBtn" style="padding:.35rem .7rem;">⬇️ Export CSV</button>
+      </div>
       <div style="overflow-x:auto;">
         <table>
           <thead><tr>
-            <th scope="col">Time</th><th scope="col">Order #</th><th scope="col">Parent</th><th scope="col">Student</th><th scope="col">Class</th><th scope="col">Items</th><th scope="col">Total</th><th scope="col">Status</th><th scope="col">Action</th>
+            <th scope="col">Time</th><th scope="col">Order #</th><th scope="col">Parent</th><th scope="col">Student</th><th scope="col">Class</th><th scope="col">Items</th><th scope="col">Remarks</th><th scope="col">Total</th><th scope="col">Status</th><th scope="col">Action</th>
           </tr></thead>
           <tbody id="ordersBody"></tbody>
         </table>
@@ -356,8 +359,11 @@ function setInputValid(input, valid){
 }
 
 // -------- Save helpers --------
-async function saveMenuItemsToFirestore(){
-  for (const item of menuState){
+// Save specific items (defaults to the whole menu).
+// Only pass what changed — writing every item on every keystroke is slow.
+async function saveMenuItemsToFirestore(items){
+  const list = Array.isArray(items) ? items : menuState;
+  for (const item of list){
     await firebaseInit.saveMenuItem(item);
   }
 }
@@ -540,6 +546,7 @@ function renderOrders(){
       <td>${escape(o.studentName||'')}</td>
       <td>${escape(o.studentClass||'')}</td>
       <td style="max-width:240px;">${escape(items)}</td>
+      <td style="max-width:160px; ${o.remarks ? 'color:#c62828;font-weight:600;' : 'color:var(--muted);'}">${escape(o.remarks||'—')}</td>
       <td>${money(o.total||0)}</td>
       <td><span class="status-badge ${cls}">${status}</span></td>
       <td>
@@ -556,11 +563,21 @@ function renderOrders(){
   document.querySelectorAll('.save-status').forEach(btn=>{
     btn.addEventListener('click', async ()=>{
       const id = btn.dataset.id;
-      const sel = btn.previousElementSibling;
+      // FIX: the button lives in its own <td>, so look the select up in the row
+      const row = btn.closest('tr');
+      const sel = row ? row.querySelector('.status-select') : null;
+      if (!sel) { showToast('Status dropdown not found', 'error'); return; }
       btn.disabled = true; btn.textContent = '⏳';
       try {
         await firebaseInit.updateOrderStatus(id, sel.value);
-        showToast('Order #' + id + ' saved', 'success');
+        showToast('Order ' + id + ' → ' + sel.value, 'success');
+        // reflect immediately in the badge
+        const badge = row.querySelector('.status-badge');
+        if (badge) {
+          badge.className = 'status-badge status-' + sel.value;
+          badge.textContent = sel.value;
+        }
+        renderKitchen();
       } catch(err){
         showToast('Failed to save: ' + err.message, 'error');
       } finally { btn.disabled = false; btn.textContent = '💾'; }
@@ -580,9 +597,12 @@ function renderKitchen(){
     if (!paidStatuses.includes((o.status||'').toLowerCase())) return;
     const items = o.items || [];
     items.forEach(item=>{
-      const id = item.id||(o.id||'');
+      // Group by menu item id when present, otherwise fall back to the item name
+      // (orders placed before ids were stored only have a name).
+      const name = item.name || 'Unknown';
+      const id = item.id || ('name:' + name);
       const qty = Number(item.qty||0);
-      if (!totals[id]) { totals[id] = {qty:0, orderCount:0}; }
+      if (!totals[id]) { totals[id] = {qty:0, orderCount:0, name:name}; }
       totals[id].qty += qty;
       totals[id].orderCount += 1;
     });
@@ -590,11 +610,14 @@ function renderKitchen(){
   const nameMap = {};
   menuState.forEach(m=>{ nameMap[m.id] = m.name || 'Unknown'; });
   body.innerHTML = '';
-  const rows = Object.keys(totals).map(id=>{
+  const rows = Object.keys(totals).sort((a,b)=>{
+    const an = totals[a].name || ''; const bn = totals[b].name || '';
+    return an.localeCompare(bn);
+  }).map(id=>{
     const totalQty = totals[id].qty;
     const orderCnt = totals[id].orderCount;
-    const name = nameMap[id] || 'Unknown';
-    return `<tr><td>${escape(name)}</td><td>${totalQty}</td><td>${orderCnt}</td></tr>`;
+    const name = nameMap[id] || totals[id].name || 'Unknown';
+    return `<tr><td>${escape(name)}</td><td><strong>${totalQty}</strong></td><td>${orderCnt}</td></tr>`;
   });
   if (!rows.length){ body.innerHTML='<tr><td colspan="3" style="text-align:center;color:var(--muted);">No paid orders yet.</td></tr>'; }
   else { body.innerHTML = rows.join(''); }
@@ -696,7 +719,8 @@ function attachMenuHandlers(){
     input.addEventListener('blur', () => {
       const row = input.closest('.menu-row');
       const itemId = row.querySelector('.bulk-select')?.dataset.id;
-      if (itemId) saveMenuItemsToFirestore().catch(console.error);
+      const item = menuState.find(m=>m.id===itemId);
+      if (item) saveMenuItemsToFirestore([item]).catch(e=>showToast('Save failed: '+e.message,'error'));
     });
   });
   document.querySelectorAll('.inp-available-cb').forEach(cb=>{
@@ -704,7 +728,7 @@ function attachMenuHandlers(){
       const row = cb.closest('.menu-row');
       const itemId = row.querySelector('.bulk-select')?.dataset.id;
       const item = menuState.find(m=>m.id===itemId);
-      if (item) { item.available = cb.checked; await saveMenuItemsToFirestore(); }
+      if (item) { item.available = cb.checked; await saveMenuItemsToFirestore([item]); }
     });
   });
   document.querySelectorAll('.inp-img').forEach(input=>{
@@ -712,7 +736,7 @@ function attachMenuHandlers(){
       const row = input.closest('.menu-row');
       const itemId = row.querySelector('.bulk-select')?.dataset.id;
       const item = menuState.find(m=>m.id===itemId);
-      if (item) { item.img = input.value; await saveMenuItemsToFirestore(); renderMenu(); }
+      if (item) { item.img = input.value; await saveMenuItemsToFirestore([item]); renderMenu(); }
     });
   });
 }
@@ -770,12 +794,14 @@ async function applyExpiryToSelected(isoDateOrNull){
   const ids = await getSelectedIds();
   if (!ids.length) { showToast('No items selected', 'error'); return; }
   try {
+    const changed = [];
     menuState.forEach(item => {
       if (ids.includes(item.id)) {
         item.expiresAt = isoDateOrNull;
+        changed.push(item);
       }
     });
-    await saveMenuItemsToFirestore();
+    await saveMenuItemsToFirestore(changed);
     renderMenu();
     showToast(isoDateOrNull ? `Expiry set for ${ids.length} items` : `Expiry cleared for ${ids.length} items`, 'success');
   } catch(err){
@@ -814,13 +840,15 @@ document.getElementById('bulkUnavailableBtn').addEventListener('click', async ()
   if (!ids.length) { showToast('No items selected', 'error'); return; }
   btn.disabled = true; btn.textContent = 'Updating…';
   try {
+    const changed = [];
     menuState.forEach(item => {
       if (ids.includes(item.id)) {
         item.available = false;
         item.expiresAt = null;
+        changed.push(item);
       }
     });
-    await saveMenuItemsToFirestore();
+    await saveMenuItemsToFirestore(changed);
     renderMenu();
     showToast(`Set ${ids.length} items to unavailable`, 'success');
   } catch(err){
@@ -931,6 +959,36 @@ async function doLogout(){
   document.getElementById('password').value = '';
   showToast('Signed out', 'info');
 }
+// -------- CSV export --------
+document.getElementById('exportCsvBtn').addEventListener('click', () => {
+  if (!ordersState.length) { showToast('No orders to export', 'info'); return; }
+  const esc = (v) => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+  const header = ['Time','Order #','Parent','Student','Class','Remarks','Items','Total','Status'];
+  const rows = ordersState.slice().reverse().map(o => [
+    o.timestamp || '',
+    o.id || '',
+    o.parentName || '',
+    o.studentName || '',
+    o.studentClass || '',
+    o.remarks || '',
+    (o.items || []).map(i => `${i.name} x${i.qty}`).join('; '),
+    Number(o.total || 0).toFixed(2),
+    o.status || 'pending'
+  ].map(esc).join(','));
+
+  const csv = [header.map(esc).join(','), ...rows].join('\r\n');
+  const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'sjk6-orders-' + new Date().toISOString().slice(0,10) + '.csv';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  showToast('Exported ' + ordersState.length + ' orders', 'success');
+});
+
 document.getElementById('logoutBtn').addEventListener('click', doLogout);
 document.getElementById('signOutBtn2').addEventListener('click', doLogout);
 document.getElementById('recheckBtn').addEventListener('click', () => initApp());
