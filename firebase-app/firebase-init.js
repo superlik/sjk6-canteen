@@ -9,13 +9,29 @@ import {
 import {
   getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {
+  getStorage, ref as storageRef, uploadBytes, getDownloadURL
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js";
 
 const app = initializeApp(window.FIREBASE_CONFIG);
 const db = getFirestore(app);
 const auth = getAuth(app);
+const storage = getStorage(app);
 
 const menuCol = collection(db, "menu");
 const ordersCol = collection(db, "orders");
+
+// ---- Storage (photo uploads) ----
+export async function uploadMenuImage(file, itemId) {
+  if (!file) return null;
+  const safeName = String(file.name || 'photo').replace(/[^a-zA-Z0-9._-]/g, '_');
+  const path = `menu-images/${itemId}_${Date.now()}_${safeName}`;
+  const sRef = storageRef(storage, path);
+  await uploadBytes(sRef, file);
+  return await getDownloadURL(sRef);
+}
+
+export { storage };
 
 // ---- Menu ----
 export function watchMenu(cb) {

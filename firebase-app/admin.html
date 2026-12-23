@@ -373,6 +373,8 @@ document.getElementById('seedMenuBtn').onclick = async () => {
   if (menuState && menuState.length) { msgEl.textContent = 'Menu already has items.'; return; }
   try {
     await firebaseInit.seedMenu(window.MENU_DATA||[]);
+    // get the seeded items from Firestore via listener (watchMenu already populates menuState)
+    // but trigger render now
     menuState = window.MENU_DATA.map(m=>({...m, id: 'item-'+Math.random().toString(36).slice(2)}));
     renderMenu();
     msgEl.textContent = '✅ Default menu seeded successfully!';
