@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en-SG">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SJK6 CANTEEN — Admin (Firebase)</title>
+  <style>
+    :root { --primary:#e27d3f; --primary-dark:#bf6126; --bg:#fafafa; --text:#212121; --muted:#666; --card:#fff; --border:#e0e0e0; --status-pending:#f57c00; --status-confirmed:#1565c0; --status-collected:#2e7d32; --status-cancelled:#c62828; }
+    * { box-sizing:border-box; margin:0; padding:0; }
+    body { font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif; background:var(--bg); color:var(--text); }
+    a { color:var(--primary); }
+    header { background:var(--primary); color:#fff; padding:.8rem 1.5rem; }
+    header h1 { font-size:1.2rem; }
+    nav { background:var(--card); border-bottom:1px solid var(--border); }
+    nav ul { display:flex; list-style:none; gap:0; padding:.5rem; }
+    nav li { flex:1; text-align:center; padding:.5rem 0; cursor:pointer; font-weight:500; color:var(--muted); border-bottom:2px solid transparent; }
+    nav li.active { color:var(--primary); border-bottom-color:var(--primary); }
+    nav li:hover { background:#f5f5f5; }
+    main { max-width:1000px; margin:2rem auto; padding:0 1.5rem; }
+    .login { max-width:380px; margin:4rem auto; padding:2rem; background:var(--card); border-radius:12px; border:1px solid var(--border); }
+    .login h2 { text-align:center; margin-bottom:1.5rem; color:var(--primary); }
+    .login label { display:block; margin-bottom:.4rem; font-weight:500; }
+    .login input { width:100%; padding:.5rem; border:1px solid var(--border); border-radius:6px; margin-bottom:.8rem; }
+    .login button { width:100%; padding:.6rem; background:var(--primary); color:#fff; border:none; border-radius:6px; font-size:.95rem; cursor:pointer; }
+    .login button:hover { background:var(--primary-dark); }
+    .login .small { font-size:.8rem; color:var(--muted); margin-top:.5rem; text-align:center; }
+    .orders { margin-top:2rem; }
+    .orders table { width:100%; border-collapse:collapse; }
+    th, td { padding:.6rem .5rem; border-bottom:1px solid #eee; font-size:.85rem; }
+    th { background:#fafafa; color:var(--muted); font-weight:600; text-transform:uppercase; font-size:.7rem; letter-spacing:.04em; }
+    tr:hover { background:#fafafa; }
+    .status-badge { padding:.1rem .4rem; border-radius:10px; font-size:.7rem; font-weight:600; }
+    .status-pending { background:#fff3e0; color:#f57c00; }
+    .status-confirmed { background:#e3f2fd; color:#1565c0; }
+    .status-collected { background:#e8f5e9; color:#2e7d32; }
+    .status-cancelled { background:#ffebee; color:#c62828; }
+    .menu-editor { margin-top:2rem; }
+    .menu-row { display:flex; gap:.75rem; align-items:center; padding:.5rem 0; border-bottom:1px solid #eee; }
+    .menu-row img { width:48px; height:48px; object-fit:cover; border-radius:6px; }
+    .menu-row .name { font-weight:500; min-width:140px; }
+    .menu-row .price { color:var(--primary); font-weight:600; min-width:70px; text-align:right; }
+    .menu-row .available { font-size:.8rem; color:var(--muted); white-space:nowrap; }
+    .menu-row input, .menu-row select { padding:.3rem; border:1px solid var(--border); border-radius:4px; font-size:.85rem; width:140px; }
+    .menu-row .del { background:transparent; border:none; color:var(--status-cancelled); cursor:pointer; }
+    .add-form { margin-top:1.5rem; }
+    .add-form .row { display:flex; gap:.5rem; margin-bottom:.5rem; }
+    .add-form input, .add-form textarea { width:100%; padding:.4rem; border:1px solid var(--border); border-radius:6px; font-size:.85rem; }
+    .add-form textarea { min-height:60px; }
+    .saved { color:var(--primary-dark); font-weight:600; margin-top:.5rem; }
+    .error-msg { color:var(--status-cancelled); margin-top:.5rem; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>SJK6 CANTEEN</h1>
+  <small>Admin — Orders & Menu</small>
+</header>
+
+<!-- LOGIN SCREEN -->
+<div id="loginScreen">
+  <div class="login">
+    <h2>Admin Login</h2>
+    <label for="email">Email</label>
+    <input type="email" id="email" placeholder="admin@example.com">
+    <label for="password">Password</label>
+    <input type="password" id="password" placeholder="••••••••">
+    <button onclick="doLogin()">Login</button>
+    <div id="loginMsg" class="small"></div>
+  </div>
+</div>
+
+<!-- APP SCREEN (hidden until login) -->
+<div id="appScreen" style="display:none;">
+  <div class="mode-indicator demo" id="modeInd"></div>
+  <nav>
+    <ul>
+      <li class="active" onclick="showTab('orders')">Orders</li>
+      <li onclick="showTab('menu')">Menu</li>
+    </ul>
+  </nav>
+
+  <main>
+
+    <!-- Orders tab -->
+    <section id="tabOrders" class="card" style="display:block;">
+      <h2>Orders</h2>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead><tr>
+            <th>Time</th><th>Order #</th><th>Parent</th><th>Student</th><th>Class</th><th>Items</th><th>Total</th><th>Status</th><th>Action</th>
+          </tr></thead>
+          <tbody id="ordersBody"></tbody>
+        </table>
+      </div>
+      <p id="ordersEmpty" style="color:var(--muted);">No orders yet.</p>
+    </section>
+
+    <!-- Menu tab -->
+    <section id="tabMenu" class="card" style="display:none;">
+      <h2>Edit Menu</h2>
+      <div id="menuList"></div>
+      <button id="seedMenuBtn" style="width:100%;padding:.6rem;background:var(--primary);color:#fff;border:none;border-radius:6px;cursor:pointer;margin-bottom:1rem;">Seed default menu</button>
+      <div id="menuSaveMsg" class="saved" style="display:none;"></div>
+      <div class="add-form">
+        <div class="row"><input type="text" id="newName" placeholder="Item name"></div>
+        <div class="row"><textarea id="newDesc" placeholder="Description"></textarea></div>
+        <div class="row"><input type="number" id="newPrice" placeholder="Price" step="0.01" min="0"></div>
+        <div class="row"><input type="checkbox" id="newAvailable" checked> Available</div>
+        <button type="button" onclick="addMenuItem()" style="width:100%;padding:.5rem;background:var(--primary);color:#fff;border:none;border-radius:6px;cursor:pointer;">Add</button>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<script src="firebase-config.js"></script>
+<script src="../menu-data.js"></script>
+<script type="module">
+let firebaseInit = null;
+// -------- initialise state --------
+let db = null;
+let auth = null;
+let currentUser = null;
+let ordersState = [];
+let menuState = [];
+
+async function initApp(){
+  // demo if not configured
+  const configured = window.FIREBASE_ENABLED && window.FIREBASE_CONFIG && window.FIREBASE_CONFIG.apiKey;
+  if (!configured) {
+    document.getElementById('loginScreen').style.display = 'block';
+    document.getElementById('appScreen').style.display = 'none';
+    document.getElementById('loginMsg').innerHTML =
+      'Firebase not configured.<br>Open <code>firebase-config.js</code>, paste your config, set <code>FIREBASE_ENABLED = true</code>.';
+    return;
+  }
+  firebaseInit = await import('./firebase-init.js');
+  db = firebaseInit.db;
+  auth = firebaseInit.auth;
+  // auth state listener
+  await new Promise(resolve => firebaseInit.onAuth((user) => { currentUser = user; resolve(); }));
+  if (currentUser) {
+    document.getElementById('loginScreen').style.display = 'none';
+    document.getElementById('appScreen').style.display = 'block';
+    modeIndicate();
+    loadData();
+    renderMenuDemo();
+  } else {
+    document.getElementById('loginScreen').style.display = 'block';
+    document.getElementById('appScreen').style.display = 'none';
+    document.getElementById('loginMsg').textContent = "Not signed in.";
+  }
+}
+
+function modeIndicate(){
+  const el = document.getElementById('modeInd');
+  if (window.FIREBASE_ENABLED) { el.className='mode-indicator live'; el.textContent='Live mode'; }
+  else { el.className='mode-indicator demo'; el.textContent='Demo mode'; }
+}
+
+// -------- Demo data (basic HTML table) --------
+function menuDataDemo(){
+  return (window.MENU_DATA||[]).map(m=>`
+    <tr>
+      <td><span style="font-weight:600;">${m.name}</span><br>
+      <small>$${Number(m.price||0).toFixed(2)}</small></td>
+      <td><span style="color:#666;">${m.desc||''}</span></td>
+    </tr>`).join('');
+}
+
+// -------- Auth --------
+async function doLogin(){
+  const email = document.getElementById('email').value.trim();
+  const pwd = document.getElementById('password').value.trim();
+  if (!email || !pwd) { document.getElementById('loginMsg').textContent='Enter email and password.'; return; }
+  try { await firebaseInit.signIn(email, pwd); initApp(); }
+  catch(err){ document.getElementById('loginMsg').textContent='Login failed: '+err.message; }
+}
+
+// -------- Tabs --------
+function showTab(tab){
+  document.getElementById('tabOrders').style.display = tab==='orders' ? 'block' : 'none';
+  document.getElementById('tabMenu').style.display = tab==='menu' ? 'block' : 'none';
+  document.querySelectorAll('nav li').forEach(li=>li.classList.toggle('active', li.textContent.trim()===(tab==='orders'?'Orders':'Menu')));
+}
+
+// -------- Orders --------
+async function loadData(){
+  if (!db) return;
+  // listen orders
+  const unsub = firebaseInit.watchOrders((orders)=> {
+    ordersState = orders;
+    renderOrders();
+  });
+  // for immediate render while listener starts:
+  // (onSnapshot returns unsub; we'll re-render once data arrives.)
+
+  // Also render existing demo orders from localStorage? Overkill for now.
+
+  // Render current user's status label
+  document.querySelectorAll('.status-select').forEach(sel=>{
+    sel.onchange = () => {
+      const id = sel.dataset.id;
+      firebaseInit.updateOrderStatus(id, sel.value).then(()=>{ /* already rendered */ });
+    });
+  });
+}
+
+function renderOrders(){
+  const body = document.getElementById('ordersBody');
+  const empty = document.getElementById('ordersEmpty');
+  body.innerHTML = '';
+  const list = ordersState.slice().reverse();
+  if (!list.length){ empty.style.display='block'; return; }
+  empty.style.display='none';
+  list.forEach(o=>{
+    const status = o.status||'pending';
+    const cls = {pending:'status-pending',confirmed:'status-confirmed',collected:'status-collected',cancelled:'status-cancelled'}[status]||'';
+    const items = (o.items||[]).map(i=> `${i.name} × ${i.qty}`).join(', ');
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${o.timestamp ? o.timestamp.slice(0,16).replace('T',' ') : '--'}</td>
+      <td><strong>${o.id||'--'}</strong></td>
+      <td>${escape(o.parentName||'')}</td>
+      <td>${escape(o.studentName||'')}</td>
+      <td>${escape(o.studentClass||'')}</td>
+      <td style="max-width:240px;">${escape(items)}</td>
+      <td>$${Number(o.total||0).toFixed(2)}</td>
+      <td><span class="status-badge ${cls}">${status}</span></td>
+      <td><select class="status-select" data-id="${o.id}" value="${escape(status)}"><option value="pending">Pending</option><option value="confirmed">Confirmed</option><option value="collected">Collected</option><option value="cancelled">Cancelled</option></select></td>
+      <td><button class="save-status" data-id="${o.id}">Save</button></td>`;
+    body.appendChild(tr);
+  });
+  document.querySelectorAll('.save-status').forEach(btn=>{
+    btn.onclick = ()=>{
+      const id = btn.dataset.id;
+      const sel = btn.previousElementSibling;
+      firebaseInit.updateOrderStatus(id, sel.value).then(()=>{
+        document.getElementById('menuSaveMsg').innerHTML = '<span class="saved">Order #' + id + ' saved.</span>';
+        setTimeout(()=>document.getElementById('menuSaveMsg').innerHTML='',1500);
+      });
+    };
+  });
+}
+
+// -------- Menu --------
+function renderMenu(){
+  const container = document.getElementById('menuList');
+  container.innerHTML = '';
+  if (!menuState || !menuState.length){ container.innerHTML='<em>No menu items.</em>'; return; }
+  menuState.forEach((item, idx)=>{
+    const row = document.createElement('div');
+    row.className = 'menu-row';
+    row.innerHTML = `
+      <img src="${escape(item.img||'')}" alt="${escape(item.name)}">
+      <div class="flex">
+        <input type="text" class="inp-name" value="${escape(item.name)}" placeholder="Name">
+        <input type="number" class="inp-price" value="${Number(item.price)}" step="0.01" min="0" placeholder="Price">
+        <input type="text" class="inp-desc" value="${escape(item.desc)}" placeholder="Description">
+        <input type="text" class="inp-img" value="${escape(item.img)}" placeholder="Image URL" style="width:220px;">
+        <label class="inp-available" style="align-self:center;margin-left:auto;">Available <input type="checkbox" class="inp-available-cb" ${item.available?'checked':''} style="width:auto;"></label>
+        <button class="del-btn" onclick="removeMenuItem('${escape(item.id)}')" style="background:transparent;border:none;color:var(--status-cancelled);cursor:pointer;">Delete</button>
+      </div>`;
+    container.appendChild(row);
+  });
+}
+
+function escape(s){ return String(s||'').replace(/[&<>"']/g,c=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":"&#39;"}[c]) ); }
+
+function removeMenuItem(id){ menuState = menuState.filter(m=>m.id!==id); renderMenu(); }
+
+// add item
+function addMenuItem(){
+  const name = document.getElementById('newName').value.trim();
+  const desc = document.getElementById('newDesc').value.trim();
+  const price = parseFloat(document.getElementById('newPrice').value||0);
+  const available = document.getElementById('newAvailable').checked;
+  if (!name || !desc || isNaN(price)) return;
+  const item = { id: 'item-' + Date.now(), name, price, desc, img: '', available };
+  menuState.push(item);
+  renderMenu();
+  document.getElementById('newName').value=''; document.getElementById('newDesc').value=''; document.getElementById('newPrice').value='';
+}
+
+// seed default menu
+document.getElementById('seedMenuBtn').onclick = async () => {
+  // only if menu is empty
+  if (menuState && menuState.length) { document.getElementById('menuSaveMsg').textContent = 'Menu already has items.'; return; }
+  try {
+    await firebaseInit.seedMenu(window.MENU_DATA||[]);
+    menuState = window.MENU_DATA.map(m=>({...m, id: 'item-'+Math.random().toString(36).slice(2)}));
+    renderMenu();
+    document.getElementById('menuSaveMsg').textContent = 'Default menu seeded.';
+    setTimeout(()=>document.getElementById('menuSaveMsg').textContent='',2000);
+  } catch(err){ document.getElementById('menuSaveMsg').textContent = 'Error: '+err.message; }
+};
+
+// -------- Init --------
+initApp();
+</script>
+
+</body>
+</html>
