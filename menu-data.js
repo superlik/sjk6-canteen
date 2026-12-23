@@ -1,6 +1,7 @@
 // Default menu data (used in demo mode and as initial menu for backend)
 // Each item: id, name, price, desc, img (Unsplash URL), available (boolean)
-const MENU_DATA = [
+// Attached to window so module scripts can access it.
+window.MENU_DATA = [
   {
     id: "chicken-rice",
     name: "Chicken Rice",
