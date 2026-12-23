@@ -78,6 +78,23 @@ This is the **Firebase version** of the canteen ordering system:
 
 ---
 
+## UI Quick Wins (included)
+
+Both pages include these quality-of-life improvements:
+
+- **Toast notifications** — all `alert()`/`confirm()` success/error messages replaced with slide-in toasts (auto-dismiss after 5s, dismissible with × or `Escape`)
+- **Loading skeletons** — shimmer placeholders while the menu loads on the parent page
+- **Input validation** — menu item names/descriptions/prices validated live (red border = invalid); order form uses native `checkValidity()` + `reportValidity()`
+- **Disabled states** — submit buttons disable while saving and show progress text ("Submitting…", "Seeding…"); parent submit button disabled until cart has items (or if ordering is closed)
+- **Mobile-first** — sticky nav, responsive grid (2-col on phones, 3-col on tablets), horizontal-scroll tables, touch-friendly 32px qty buttons
+- **Keyboard navigation** — `Enter` moves email→password→login on admin, `Enter` in add-item fields triggers Add, `Ctrl/Cmd+Enter` submits forms, `Escape` dismisses toasts
+- **Accessibility** — ARIA roles/labels on tabs, tables, quantity controls; `aria-live` for dynamic content
+- **Order status select fix** — status dropdown now correctly pre-selects the current status (was broken by setting `value` attribute on `<select>`)
+- **Auto-save on blur** — menu field edits (name/price/desc/image URL) save to Firestore when you click/tab away
+- **Delete confirmation** — deleting a menu item asks first, and actually deletes from Firestore now
+
+---
+
 ## How the flow works
 
 ```
