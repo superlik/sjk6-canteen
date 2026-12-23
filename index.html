@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>SJK6 CANTEEN — Weekly Meals</title>
+  <title>SJK6 CANTEEN — Parent Order</title>
   <style>
     :root {
       --primary: #e27d3f;
@@ -13,7 +13,7 @@
       --muted: #666666;
       --card: #ffffff;
       --border: #e0e0e0;
-      --bg-gradient: linear-gradient(135deg, #fafafa 0%, #e27d3f 100%);
+      --accent: #ff6b6b;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -34,250 +34,326 @@
     header {
       background: var(--primary);
       color: #fff;
-      padding: 2rem;
-      text-align: center;
-      margin-bottom: 2rem;
+      padding: 1.5rem 2rem;
     }
-    header h1 {
-      font-size: clamp(2rem, 5vw, 3rem);
-      font-weight: 700;
-      letter-spacing: -0.02em;
-    }
-    header p {
-      font-size: 1.1rem;
-      opacity: 0.9;
-      margin-top: 0.5rem;
-    }
+    header h1 { font-size: 1.8rem; font-weight: 700; }
 
-    /* ---- Nav ---- */
-    nav {
-      background: var(--card);
-      padding: 0.75rem 2rem;
-      border-bottom: 1px solid var(--border);
-      position: sticky;
-      top: 0;
-      z-index: 100;
-    }
-    nav ul {
-      display: flex; gap: 2rem; list-style: none; align-items: center;
-    }
+    nav { background: var(--card); padding: 0.5rem 2rem; border-bottom: 1px solid var(--border); }
+    nav ul { display: flex; gap: 2rem; list-style: none; align-items: center; }
     nav a { font-weight: 500; color: var(--text); }
 
-    /* ---- Main ---- */
-    main { max-width: 860px; margin: 0 auto; padding: 0 1.5rem; }
+    main { max-width: 860px; margin: 2rem auto; padding: 0 1.5rem; }
 
-    .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 2rem;
-      margin-bottom: 2rem;
-      box-shadow: 0 2px 6px rgba(0,0,0,0.04);
-    }
-    .card h2 {
-      font-size: 1.4rem;
-      margin-bottom: 1.2rem;
-      padding-bottom: 0.5rem;
-      border-bottom: 2px solid var(--border);
-      color: var(--primary);
-    }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 2rem; margin-bottom: 2rem; }
 
-    /* ---- Hero banner image placeholder ---- */
-    .hero-banner {
-      border-radius: 12px 12px 0 0;
-      overflow: hidden;
-      margin-bottom: 2rem;
-    }
-    .hero-banner img {
-      width: 100%; display: block;
-    }
-    .hero-banner .placeholder {
-      height: 200px; background: linear-gradient(135deg, #fff 0%, #f0f0f0 100%);
-      display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 0.9rem;
-    }
+    .card h2 { font-size: 1.3rem; margin-bottom: 1.2rem; padding-bottom: 0.5rem; border-bottom: 2px solid var(--border); color: var(--primary); }
+
+    /* ---- Hero ---- */
+    .hero { text-align: center; margin: 2rem 0; }
+    .hero .tagline { font-size: 1.1rem; color: var(--muted); margin-top: 0.5rem; }
+    .hero .badge { display:inline-block; background:var(--primary); color:#fff;padding:0.25rem 0.75rem;border-radius:4px;font-size:0.75rem;margin-left:0.5rem; }
 
     /* ---- Menu grid ---- */
-    .menu-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-      gap: 1rem;
-    }
-    .menu-card {
-      background: #fafafa;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 1rem;
-      text-align: center;
-      transition: transform 0.2s, box-shadow 0.2s;
-    }
-    .menu-card:hover {
-      transform: translateY(-4px);
-      box-shadow: 0 6px 12px rgba(0,0,0,0.08);
-    }
-    .menu-card .name {
-      font-weight: 600; margin-bottom: 0.25rem;
-    }
-    .menu-card .price {
-      color: var(--primary); font-weight: 700; margin-bottom: 0.25rem; display: block;
-    }
-    .menu-card .desc {
-      font-size: 0.85rem; color: var(--muted); margin-top: 0.25rem;
-    }
+    .menu-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:1rem; }
+    .menu-card { background:#fafafa;border:1px solid var(--border);border-radius:8px;padding:1rem;text-align:center;transition:transform .2s,box-shadow .2s;}
+    .menu-card:hover { transform:translateY(-4px); box-shadow:0 6px 12px rgba(0,0,0,.08); }
+    .menu-card .img-wrap { width:100%; aspect-ratio:1/1; border-radius:6px; overflow:hidden; margin-bottom:0.75rem; position:relative;}
+    .menu-card .img-wrap img { width:100%; height:100%; object-fit:cover; display:block; }
+    .menu-card .label { font-weight:600; margin-bottom:0.25rem; display:block; }
+    .menu-card .price { color:var(--primary); font-weight:700; margin-bottom:0.25rem; display:block; }
+    .menu-card .desc { font-size:0.85rem; color:var(--muted); margin-top:0.25rem; line-height:1.4; text-align:left; }
+    .menu-card .qty-control { display:flex; align-items:center; justify-content:center; gap:0.5rem; margin-top:0.5rem; }
+    .menu-card .qty-btn { width:28px;height:28px;border:1px solid var(--border);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:1rem;cursor:pointer;background:#fff;}
+    .menu-card .qty-input { width:36px; text-align:center; border:1px solid var(--border); border-radius:4px; font-size:1rem; }
+    .menu-card .add-btn { width:100%;padding:0.5rem;background:var(--primary);color:#fff;border:none;border-radius:6px;font-size:0.9rem;margin-top:0.5rem;cursor:pointer;}
+    .menu-card .add-btn:disabled { background:#ccc;cursor:not-allowed; }
+
+    /* ---- Cart summary ---- */
+    .cart-summary { background:#fafafa;border:1px solid var(--border);border-radius:12px;padding:1.5rem;margin:1.5rem 0;}
+    .cart-item { display:flex; justify-content:space-between; align-items:center; padding:0.5rem 0;border-bottom:1px solid #eee;}
+    .cart-item .name { font-weight:500; }
+    .cart-item .subtotal { color:var(--primary); font-weight:600; }
+    .cart-total { font-size:1.2rem; font-weight:700; margin-top:1rem; color:var(--primary); }
 
     /* ---- Order form ---- */
-    .order-form .form-row { margin-bottom: 1rem; }
-    .order-form label { display: block; margin-bottom: 0.5rem; font-weight: 500; }
-    .order-form input, .order-form select, .order-form textarea {
-      width: 100%; padding: 0.6rem; border: 1px solid var(--border);
-      border-radius: 6px; font-size: 1rem; transition: border-color 0.2s;
-    }
-    .order-form input:focus, .order-form select:focus, .order-form textarea:focus {
-      outline: none; border-color: var(--primary);
-    }
-    .order-form button {
-      width: 100%; padding: 0.8rem; background: var(--primary);
-      color: #fff; border: none; border-radius: 6px;
-      font-size: 1rem; font-weight: 600; cursor: pointer;
-      margin-top: 1.2rem; transition: background 0.2s;
-    }
-    .order-form button:hover { background: var(--primary-dark); }
+    .order-form .form-row { margin-bottom:1rem; }
+    .order-form label { display:block; margin-bottom:0.4rem; font-weight:500; }
+    .order-form input,.order-form select,.order-form textarea { width:100%;padding:0.6rem;border:1px solid var(--border);border-radius:6px;font-size:1rem;transition:border-color .2s;}
+    .order-form input:focus,.order-form select:focus,.order-form textarea:focus { outline:none;border-color:var(--primary); }
+    .order-form .small { font-size:0.85rem; color:var(--muted); margin-top:0.5rem; display:block; }
 
-    /* ---- Info boxes ---- */
-    .info { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 1rem; }
-    .info-box { padding: 0.75rem; background: #f5f5f5; border-radius: 6px; text-align: center; }
-    .info-box strong { color: var(--primary); font-size: 1.1rem; display: block; margin-bottom: 0.25rem; }
-
-    /* ---- Footer ---- */
-    footer {
-      text-align: center; margin-top: 3rem; padding: 2rem 0;
-      color: var(--muted); font-size: 0.85rem;
-      border-top: 1px solid var(--border);
-    }
+    /* ---- Demo/Live indicators ---- */
+    .mode-indicator { padding:0.5rem 1rem; border-radius:20px; font-size:0.85rem; margin-bottom:1rem; }
+    .mode-indicator.demo { background:#e3f2fd; color:#1565c0; }
+    .mode-indicator.live { background:#fff3e0; color:#f57c00; }
 
     /* Reduced motion */
-    @media (prefers-reduced-motion: reduce) {
-      * { transition: none; scroll-behavior: auto; }
-    }
+    @media (prefers-reduced-motion: reduce) { .menu-card *, .qty-btn { transition:none; } }
   </style>
 </head>
 <body>
 
 <header>
   <h1>SJK6 CANTEEN</h1>
-  <p>Weekly Meal Pre-order</p>
+  <p class="tagline">Parent Order System</p>
+  <nav>
+    <ul>
+      <li><a href="#menu">Menu</a></li>
+      <li><a href="#order">Order</a></li>
+      <li><a href="admin.html">Admin</a></li>
+    </ul>
+  </nav>
 </header>
-
-<nav>
-  <ul>
-    <li><a href="#menu">Menu</a></li>
-    <li><a href="#order">Order</a></li>
-    <li><a href="#about">About</a></li>
-    <li><a href="#contact">Contact</a></li>
-  </ul>
-</nav>
 
 <main>
 
-  <!-- Hero banner (image placeholder) -->
-  <section class="hero-banner">
-    <div class="placeholder">SJK6 CANTEEN — Fresh meals daily</div>
+  <!-- Mode indicator -->
+  <div id="modeInd" class="mode-indicator demo"></div>
+
+  <!-- Hero -->
+  <section class="hero">
+    <div style="background:#fff;padding:2rem;border-radius:12px;max-width:600px;margin:0 auto;">
+      <h2 style="margin-bottom:0.5rem;">Weekly Meal Pre-order</h2>
+      <p style="color:var(--muted);">Deadline: Every Wednesday 3pm. Delivery every Friday.</p>
+    </div>
   </section>
 
+  <!-- Menu -->
   <section id="menu" class="card">
     <h2>Menu This Week</h2>
-    <div class="menu-grid">
-      <div class="menu-card">
-        <div class="name">Chicken Rice</div>
-        <div class="price">$4.50</div>
-        <div class="desc">Hainanese style, with soup</div>
-      </div>
-      <div class="menu-card">
-        <div class="name">Beef Noodles</div>
-        <div class="price">$5.00</div>
-        <div class="desc">Braised beef, egg, veggies</div>
-      </div>
-      <div class="menu-card">
-        <div class="name">Vegetarian Laksa</div>
-        <div class="price">$4.80</div>
-        <div class="desc">Coconut curry, tofu, bean sprouts</div>
-      </div>
-      <div class="menu-card">
-        <div class="name">Soto Ayam</div>
-        <div class="price">$4.50</div>
-        <div class="desc">Indonesian chicken soup, rice cake</div>
-      </div>
-      <div class="menu-card">
-        <div class="name">Plain Rice</div>
-        <div class="price">$2.00</div>
-        <div class="desc">White rice, side dishes sold separately</div>
-      </div>
-      <div class="menu-card">
-        <div class="name">Drink (Tea/Cooling)</div>
-        <div class="price">$1.00</div>
-        <div class="desc">Tea, kopi, or isotonic</div>
-      </div>
-    </div>
+    <div class="menu-grid" id="menuGrid"></div>
   </section>
 
+  <!-- Cart -->
+  <section id="cart" class="cart-summary" style="display:none;">
+    <h3>Cart <span id="cartItemCount">0</span> items</h3>
+    <div id="cartItems"></div>
+    <div class="cart-total" id="cartTotal">Total: --</div>
+    <button id="checkoutBtn" style="width:100%;padding:0.7rem;background:var(--primary);color:#fff;border:none;border-radius:6px;font-size:1rem;font-weight:600;margin-top:1rem;cursor:pointer;">Proceed to Order</button>
+  </section>
+
+  <!-- Order Form -->
   <section id="order" class="card">
     <h2>Place Your Order</h2>
-    <p>Deadline: Every <strong>Wednesday 3pm</strong>. Delivery every <strong>Friday</strong>.</p>
-    
-    <form class="order-form" onsubmit="return false;">
+
+    <form id="orderForm" class="order-form" onsubmit="return handleSubmit(event)">
       <div class="form-row">
-        <label for="name">Name</label>
-        <input type="text" id="name" placeholder="Your full name" required>
+        <label for="parentName">Parent / Guardian Name</label>
+        <input type="text" id="parentName" required placeholder="Your full name">
       </div>
       <div class="form-row">
-        <label for="class">Class / Level</label>
-        <input type="text" id="class" placeholder="e.g. Form 1 - A" required>
+        <label for="studentName">Student Name</label>
+        <input type="text" id="studentName" required placeholder="Your child's name">
       </div>
       <div class="form-row">
-        <label>Items</label>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.5rem;margin-top:0.5rem;">
-          <label><input type="checkbox" name="item" value="Chicken Rice"> Chicken Rice $4.50</label>
-          <label><input type="checkbox" name="item" value="Beef Noodles"> Beef Noodles $5.00</label>
-          <label><input type="checkbox" name="item" value="Vegetarian Laksa"> Veg Laksa $4.80</label>
-          <label><input type="checkbox" name="item" value="Soto Ayam"> Soto Ayam $4.50</label>
-        </div>
+        <label for="studentClass">Class / Level</label>
+        <input type="text" id="studentClass" placeholder="e.g. Form 1 - A">
       </div>
       <div class="form-row">
-        <label for="drink">Drink</label>
-        <select id="drink">
-          <option value="">-- Select --</option>
-          <option value="Tea">Tea $1.00</option>
-          <option value="Kopi">Kopi $1.00</option>
-          <option value="Isotonic">Isotonic $1.00</option>
-        </select>
-      </div>
-      <div class="form-row">
-        <label for="remarks">Remarks / Allergies</label>
+        <label>Remarks / Allergies</label>
         <textarea id="remarks" rows="3" placeholder="e.g. No peanuts, extra chilli"></textarea>
       </div>
-      <button type="submit">Submit Order</button>
+      <button type="submit" id="submitBtn">Submit Order</button>
     </form>
 
-    <p style="margin-top:1rem;font-size:0.9rem;">After submitting, WhatsApp <a href="https://wa.me/601133272001">+60 11-3327-2001</a> to confirm payment.</p>
-  </section>
-
-  <section class="card">
-    <div class="info">
-      <div class="info-box">
-        <strong>Order Deadline</strong><br>
-        Every Wednesday 3:00 PM
-      </div>
-      <div class="info-box">
-        <strong>Delivery</strong><br>
-        Every Friday (collect from canteen)
-      </div>
-    </div>
+    <p class="small" id="orderMsg"></p>
   </section>
 
 </main>
 
-<footer>
-  <p>SJK6 CANTEEN &bull; <a href="https://wa.me/601133272001">WhatsApp 客服</a> &bull; Orders via Google Apps Script form</p>
+<footer style="margin-top:3rem;padding:2rem 0;text-align:center;color:var(--muted);font-size:0.85rem;border-top:1px solid var(--border);">
+  SJK6 CANTEEN &bull; <a href="https://wa.me/601133272001">WhatsApp 客服</a> &bull; Demo mode active
 </footer>
+
+<!-- Shared scripts -->
+<script src="config.js"></script>
+<script src="menu-data.js"></script>
+
+<script>
+// ---------------------------------------------------
+// State & helpers
+// ---------------------------------------------------
+let cart = {}; // {itemId: qty}
+let orderCounter = 0;
+
+function modeIndicator() {
+  const el = document.getElementById('modeInd');
+  if (CONFIG.DEMO_MODE || !CONFIG.API_URL) {
+    el.className = 'mode-indicator demo';
+    el.textContent = 'Demo mode — orders stored locally';
+  } else {
+    el.className = 'mode-indicator live';
+    el.textContent = 'Live mode — connected to backend';
+  }
+}
+
+// Render menu grid
+function renderMenu() {
+  const grid = document.getElementById('menuGrid');
+  grid.innerHTML = '';
+  MENU_DATA.forEach(item => {
+    const card = document.createElement('div');
+    card.className = 'menu-card';
+    card.innerHTML = `
+      <div class="img-wrap"><img src="${item.img}" alt="${item.name}" loading="lazy"></div>
+      <div class="label">${item.name}</div>
+      <div class="price">$${item.price.toFixed(2)}</div>
+      <div class="desc">${item.desc}</div>
+      <div class="qty-control">
+        <button class="qty-btn" onclick="changeQty('${item.id}', -1)">−</button>
+        <input class="qty-input" type="number" id="qty-${item.id}" min="0" value="0" readonly>
+        <button class="qty-btn" onclick="changeQty('${item.id}', 1)">+</button>
+      </div>
+      <button class="add-btn" onclick="addToCart('${item.id}')">Add to Cart</button>
+    `;
+    grid.appendChild(card);
+  });
+  updateCartDisplay();
+}
+
+// Change quantity
+function changeQty(id, delta) {
+  let prev = parseInt(document.getElementById(`qty-${id}`).value) || 0;
+  let newQ = Math.max(0, prev + delta);
+  document.getElementById(`qty-${id}`).value = newQ;
+  cart[id] = newQ;
+  updateCartDisplay();
+}
+
+// Add to cart
+function addToCart(id) {
+  let input = document.getElementById(`qty-${id}`);
+  let qty = parseInt(input.value) || 0;
+  if (qty === 0) {
+    // find first with qty>0 and decrement? Actually just set to 1
+    qty = 1;
+  } else {
+    qty = parseInt(input.value) + 1;
+  }
+  input.value = qty;
+  cart[id] = qty;
+  updateCartDisplay();
+}
+
+// Update cart display
+function updateCartDisplay() {
+  const cartSection = document.getElementById('cart');
+  const countEl = document.getElementById('cartItemCount');
+  const itemsEl = document.getElementById('cartItems');
+  const totalEl = document.getElementById('cartTotal');
+  let total = 0; let count = 0; let html = '';
+  for (const [id, qty] of Object.entries(cart)) {
+    if (qty <= 0) continue;
+    const item = MENU_DATA.find(i => i.id === id);
+    if (!item) continue;
+    const subtotal = item.price * qty;
+    total += subtotal;
+    count += qty;
+    html += `<div class="cart-item"><span>${item.name} × ${qty}</span><span>$${subtotal.toFixed(2)}</span></div>`;
+  }
+  countEl.textContent = count;
+  itemsEl.innerHTML = html || '<em>Empty</em>';
+  totalEl.textContent = `Total: $${total.toFixed(2)}`;
+  cartSection.style.display = count > 0 ? 'block' : 'none';
+  document.getElementById('checkoutBtn').disabled = count === 0;
+}
+
+// Submit handler
+async function handleSubmit(e) {
+  e.preventDefault();
+  const parentName = document.getElementById('parentName').value.trim();
+  const studentName = document.getElementById('studentName').value.trim();
+  const studentClass = document.getElementById('studentClass').value.trim();
+  const remarks = document.getElementById('remarks').value.trim();
+
+  if (!parentName || !studentName) { alert('Please fill in parent and student names.'); return; }
+
+  // Build order object
+  const items = [];
+  for (const [id, qty] of Object.entries(cart)) {
+    if (qty > 0) {
+      const item = MENU_DATA.find(i => i.id === id);
+      if (item) items.push({ id: item.id, name: item.name, price: item.price, qty });
+    }
+  }
+  if (items.length === 0) { alert('Please add at least one item to your cart.'); return; }
+
+  const order = {
+    id: 'ORD-' + Date.now(), // demo order ID
+    timestamp: new Date().toISOString(),
+    parentName, studentName, studentClass,
+    items, total: total, // total from updateCartDisplay
+    remarks,
+    status: 'pending'
+  };
+
+  // Demo mode: store in localStorage, show success
+  if (CONFIG.DEMO_MODE || !CONFIG.API_URL) {
+    let orders = JSON.parse(localStorage.getItem('sjk6Orders') || '[]');
+    orders.unshift(order);
+    localStorage.setItem('sjk6Orders', JSON.stringify(orders));
+    showOrderMessage('Order submitted! Order #' + order.id + '. Please WhatsApp +60 11-3327-2001 to confirm payment.', 'success');
+    resetForm();
+    return true;
+  }
+
+  // Live mode: submit via hidden form POST
+  const form = document.createElement('form');
+  form.method = 'POST';
+  form.action = CONFIG.API_URL + '?action=order';
+  form.target = 'orderIframe';
+  // hidden inputs
+  const hiddenKeys = ['parentName','studentName','studentClass','remarks','total','orderId'];
+  // actually need to serialize items as JSON strings
+  const itemsJson = JSON.stringify(items);
+  const inputs = [
+    {name:'parentName',value:parentName},
+    {name:'studentName',value:studentName},
+    {name:'studentClass',value:studentClass},
+    {name:'remarks',value:remarks},
+    {name:'items',value:itemsJson},
+    {name:'orderId',value:order.id}
+  ];
+  inputs.forEach(i => { const ih = document.createElement('input'); ih.type='hidden'; ih.name=i.name; ih.value=i.value; form.appendChild(ih); });
+  const iframe = document.getElementById('orderIframe') || (()=>{const el=document.createElement('iframe'); el.name='orderIframe'; el.style.display='none'; document.body.appendChild(el); return el;})();
+  form.target = 'orderIframe';
+  form.submit();
+  showOrderMessage('Order submitted! Order #' + order.id + '. Please WhatsApp +60 11-3327-2001 to confirm payment.', 'success');
+  resetForm();
+  return false;
+}
+
+function showOrderMessage(msg, type) {
+  const el = document.getElementById('orderMsg');
+  el.textContent = msg;
+  el.style.color = type==='success'?'var(--primary)':'var(--accent)';
+}
+
+function resetForm() {
+  document.getElementById('orderForm').reset();
+  // reset cart quantities
+  MENU_DATA.forEach(item => {
+    const input = document.getElementById(`qty-${item.id}`);
+    if (input) { input.value = 0; cart[item.id] = 0; }
+  });
+  updateCartDisplay();
+  document.getElementById('cart').style.display = 'none';
+}
+
+// Init on load
+window.addEventListener('load', () => {
+  modeIndicator();
+  renderMenu();
+  updateCartDisplay();
+  // try to restore cart from localStorage if demo
+  if (CONFIG.DEMO_MODE || !CONFIG.API_URL) {
+    const saved = JSON.parse(localStorage.getItem('sjk6Orders') || '[]');
+    if (saved.length) {
+      // could display last order summary; omitted for brevity
+    }
+  }
+});
+</script>
 
 </body>
 </html>

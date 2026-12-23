@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en-SG">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SJK6 CANTEEN — Admin</title>
+  <style>
+    :root {
+      --primary: #e27d3f;
+      --primary-dark: #bf6126;
+      --bg: #fafafa;
+      --text: #212121;
+      --muted: #666666;
+      --card: #ffffff;
+      --border: #e0e0e0;
+      --status-ok: #2e7d32;
+      --status-warn: #f57c00;
+      --status-bad: #c62828;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    header { background: var(--primary); color: #fff; padding: 1rem 2rem; }
+    header h1 { font-size: 1.3rem; font-weight: 700; }
+    header small { font-size: 0.85rem; opacity: 0.9; }
+
+    nav { background: var(--card); border-bottom: 1px solid var(--border); }
+    nav ul { display:flex; list-style:none; gap:0; }
+    nav li { flex:1; text-align:center; padding: 0.85rem; border-bottom: 2px solid transparent; cursor:pointer; font-weight:500; color:var(--muted); }
+    nav li.active { color:var(--primary); border-bottom-color:var(--primary); }
+    nav li:hover { background:#f5f5f5; }
+
+    main { max-width: 1000px; margin: 2rem auto; padding: 0 1.5rem; }
+
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 1.5rem; margin-bottom: 2rem; }
+
+    .card h2 { font-size: 1.2rem; margin-bottom: 1rem; padding-bottom: 0.5rem; border-bottom: 2px solid var(--border); color: var(--primary); }
+
+    /* ---- Login ---- */
+    .login-box { max-width: 360px; margin: 6rem auto; padding: 2rem; background: var(--card); border-radius:12px; border:1px solid var(--border); box-shadow: 0 4px 12px rgba(0,0,0,0.06); }
+    .login-box h2 { text-align:center; margin-bottom: 1.5rem; color: var(--primary); }
+    .login-box label { display:block; margin-bottom: 0.4rem; font-weight:500; }
+    .login-box input { width:100%; padding:0.6rem; border:1px solid var(--border); border-radius:6px; font-size:1rem; margin-bottom:1rem; }
+    .login-box button { width:100%; padding:0.7rem; background: var(--primary); color:#fff; border:none; border-radius:6px; font-size:1rem; font-weight:600; cursor:pointer;}
+    .login-box button:hover { background: var(--primary-dark); }
+    .login-box .small { font-size:0.8rem; color:var(--muted); margin-top:0.5rem; text-align:center; }
+
+    /* ---- Status badge ---- */
+    .badge { display:inline-block; padding:0.15rem 0.6rem; border-radius:12px; font-size:0.75rem; font-weight:600; }
+    .badge.pending { background:#fff3e0; color:#f57c00; }
+    .badge.confirmed { background:#e3f2fd; color:#1565c0; }
+    .badge.collected { background:#e8f5e9; color:#2e7d32; }
+    .badge.cancelled { background:#ffebee; color:#c62828; }
+
+    /* ---- Orders table ---- */
+    table { width:100%; border-collapse: collapse; }
+    th, td { padding: 0.75rem 0.5rem; border-bottom:1px solid #eee; text-align:left; font-size:0.9rem; }
+    th { background:#fafafa; color:var(--muted); font-weight:600; text-transform:uppercase; font-size:0.75rem; letter-spacing:0.04em; }
+    tr:hover { background:#fafafa; }
+
+    /* ---- Menu editor ---- */
+    .menu-row { display:flex; gap:0.75rem; align-items:center; padding:0.75rem 0; border-bottom:1px solid #eee; }
+    .menu-row img { width:48px; height:48px; object-fit:cover; border-radius:6px; }
+    .menu-row .flex { flex:1; display:flex; align-items:center; gap:0.75rem; }
+    .menu-row .name { font-weight:500; min-width:140px; }
+    .menu-row .price { color:var(--primary); font-weight:600; min-width:70px; text-align:right; }
+    .menu-row .available { font-size:0.85rem; color:var(--muted); white-space:nowrap; }
+    .menu-row input, .menu-row select { padding:0.4rem; border:1px solid var(--border); border-radius:4px; font-size:0.9rem; width:140px; }
+
+    .add-form { margin-top:1.5rem; }
+    .add-form .row { display:flex; gap:0.75rem; margin-bottom:0.75rem; }
+    .add-form input, .add-form textarea { width:100%; padding:0.5rem; border:1px solid var(--border); border-radius:6px; font-size:0.9rem; }
+    .add-form textarea { width:100%; min-height:60px; }
+
+    /* ---- Mode indicator ---- */
+    .mode-indicator { padding:0.5rem 1rem; border-radius:20px; font-size:0.85rem; margin-bottom:1rem; }
+    .mode-indicator.demo { background:#e3f2fd; color:#1565c0; }
+    .mode-indicator.live { background:#fff3e0; color:#f57c00; }
+
+    .saved { color: var(--primary-dark); font-weight:600; margin-top:0.5rem; font-size:0.9rem;}
+    .error-msg { color: var(--status-bad); margin-top:0.5rem; font-size:0.9rem;}
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>SJK6 CANTEEN</h1>
+  <small>Admin — Orders & Menu</small>
+</header>
+
+<!-- Login screen -->
+<div id="loginScreen">
+  <div class="login-box">
+    <h2>Admin Login</h2>
+    <label for="adminKey">Admin Key</label>
+    <input type="password" id="adminKey" placeholder="Enter admin key">
+    <div class="small">Demo mode key: <code>admin</code></div>
+    <button onclick="doLogin()">Open Admin</button>
+    <div id="loginMsg" style="color:var(--status-bad); margin-top:0.5rem; text-align:center;"></div>
+  </div>
+</div>
+
+<!-- App screen (hidden until logged in) -->
+<div id="appScreen" style="display:none;">
+  <div class="mode-indicator demo" id="modeInd"></div>
+  <nav>
+    <ul>
+      <li class="active" onclick="showTab('orders')">Orders</li>
+      <li onclick="showTab('menu')">Menu</li>
+    </ul>
+  </nav>
+
+  <main>
+
+    <!-- Orders tab -->
+    <section id="tabOrders" class="card" style="display:block;">
+      <h2>Orders</h2>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead><tr>
+            <th>Time</th><th>Order #</th><th>Parent</th><th>Student</th><th>Class</th><th>Items</th><th>Total</th><th>Status</th><th>Action</th>
+          </tr></thead>
+          <tbody id="ordersBody"></tbody>
+        </table>
+      </div>
+      <p id="ordersEmpty" style="color:var(--muted);">No orders yet.</p>
+    </section>
+
+    <!-- Menu tab -->
+    <section id="tabMenu" class="card" style="display:none;">
+      <h2>Edit Menu</h2>
+      <div id="menuList"></div>
+      <div class="add-form">
+        <div class="row">
+          <input type="text" id="newName" placeholder="Item name">
+        </div>
+        <div class="row">
+          <textarea id="newDesc" placeholder="Description"></textarea>
+        </div>
+        <div class="row">
+          <input type="number" id="newPrice" placeholder="Price" step="0.01" min="0">
+          <label style="align-self:center;">Available</label>
+          <input type="checkbox" id="newAvailable" checked style="width:auto;">
+          <button type="button" onclick="addMenuItem()" style="width:100px;padding:0.5rem;background:var(--primary);color:#fff;border:none;border-radius:6px;cursor:pointer;">Add</button>
+        </div>
+      </div>
+      <button id="saveMenuBtn" style="margin-top:1rem;padding:0.7rem;background:var(--primary-dark);color:#fff;border:none;border-radius:6px;font-weight:600;cursor:pointer;">Save Menu</button>
+      <div id="menuSaveMsg" style="margin-top:0.5rem;"></div>
+    </section>
+
+  </main>
+</div>
+
+<script src="config.js"></script>
+<script src="menu-data.js"></script>
+<script>
+// ---------------------------------------------------
+// Admin app
+// ---------------------------------------------------
+let menuState = []; // array of {id,name,price,desc,img,available}
+let ordersState = []; // orders
+
+// Demo key default
+const DEMO_ADMIN_KEY = 'admin';
+
+function modeIndicator() {
+  const el = document.getElementById('modeInd');
+  if (CONFIG.DEMO_MODE || !CONFIG.API_URL) {
+    el.className = 'mode-indicator demo';
+    el.textContent = 'Demo mode — data stored locally';
+  } else {
+    el.className = 'mode-indicator live';
+    el.textContent = 'Live mode — connected to backend';
+  }
+}
+
+// Login
+function doLogin() {
+  const key = document.getElementById('adminKey').value.trim();
+  const ok = CONFIG.DEMO_MODE || !CONFIG.API_URL ? key === DEMO_ADMIN_KEY : key === (CONFIG.ADMIN_KEY || 'sjk6admin');
+  if (!ok) { document.getElementById('loginMsg').textContent = 'Wrong key.'; return; }
+  document.getElementById('loginScreen').style.display = 'none';
+  document.getElementById('appScreen').style.display = 'block';
+  modeIndicator();
+  loadData();
+}
+
+// Tab switching
+function showTab(tab) {
+  document.getElementById('tabOrders').style.display = tab === 'orders' ? 'block' : 'none';
+  document.getElementById('tabMenu').style.display = tab === 'menu' ? 'block' : 'none';
+  document.querySelectorAll('nav li').forEach(li => li.classList.toggle('active', li.textContent.trim() === (tab === 'orders' ? 'Orders' : 'Menu')));
+}
+
+// JSONP helper
+function jsonp(url, callbackName) {
+  return new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = url + (url.includes('?') ? '&' : '?') + 'callback=' + callbackName;
+    script.onerror = () => reject(new Error('jsonp failed'));
+    document.head.appendChild(script);
+    window[callbackName] = (data) => {
+      document.head.removeChild(script);
+      resolve(data);
+    };
+  });
+}
+
+// Build live API URL
+function apiUrl(action, extraParams='') {
+  return CONFIG.API_URL + '?action=' + action + extraParams;
+}
+
+// Load data
+async function loadData() {
+  if (CONFIG.DEMO_MODE || !CONFIG.API_URL) {
+    // Demo mode
+    menuState = MENU_DATA.map(m => ({...m}));
+    ordersState = JSON.parse(localStorage.getItem('sjk6Orders') || '[]');
+    renderOrders();
+    renderMenu();
+    return;
+  }
+  // Live mode: JSONP menu
+  try {
+    await jsonp(apiUrl('menu'), 'cb_menu_load');
+  } catch(e) {
+    document.getElementById('menuList').innerHTML = '<div class="error-msg">Failed to load menu.</div>';
+  }
+  // JSONP orders
+  try {
+    await jsonp(apiUrl('orders', '&key=' + encodeURIComponent(CONFIG.ADMIN_KEY || 'sjk6admin')), 'cb_orders_load');
+  } catch(e) {
+    document.getElementById('ordersBody').innerHTML = '<tr><td colspan="9" style="color:var(--status-bad)">Failed to load orders.</td></tr>';
+  }
+}
+
+// Callbacks defined globally for JSONP
+window.cb_menu_load = (data) => {
+  menuState = data || [];
+  renderMenu();
+};
+window.cb_orders_load = (data) => {
+  ordersState = data || [];
+  renderOrders();
+};
+
+// Render orders table
+function renderOrders() {
+  const body = document.getElementById('ordersBody');
+  const empty = document.getElementById('ordersEmpty');
+  body.innerHTML = '';
+  const list = ordersState.slice().reverse();
+  if (!list.length) { body.innerHTML=''; empty.style.display='block'; return; }
+  empty.style.display='none';
+  list.forEach(o => {
+    const itemsStr = (o.items || []).map(i => `${i.name} × ${i.qty}`).join(', ');
+    const tr = document.createElement('tr');
+    const statusCls = (o.status||'pending').toLowerCase();
+    tr.innerHTML = `
+      <td>${o.timestamp ? o.timestamp.slice(0,16).replace('T',' ') : '--'}</td>
+      <td><strong>${o.id||'--'}</strong></td>
+      <td>${escapeHtml(o.parentName||'')}</td>
+      <td>${escapeHtml(o.studentName||'')}</td>
+      <td>${escapeHtml(o.studentClass||'')}</td>
+      <td style="max-width:240px; white-space:normal;">${escapeHtml(itemsStr)}</td>
+      <td>$${Number(o.total||0).toFixed(2)}</td>
+      <td><select class="status-select" data-id="${o.id}" value="${escapeHtml(o.status||'pending')}"><option value="pending">Pending</option><option value="confirmed">Confirmed</option><option value="collected">Collected</option><option value="cancelled">Cancelled</option></select></td>
+      <td><button class="save-status" data-id="${o.id}">Save</button></td>
+    `;
+    body.appendChild(tr);
+  });
+  document.querySelectorAll('.save-status').forEach(btn => btn.onclick = () => {
+    const id = btn.dataset.id;
+    const sel = btn.previousElementSibling;
+    const status = sel.value;
+    // update state
+    const o = ordersState.find(x => x.id === id);
+    if (o) o.status = status;
+    saveOrders();
+    renderOrders();
+    document.getElementById('menuSaveMsg').innerHTML = '<span class="saved">Order #' + id + ' saved.</span>';
+  });
+}
+
+// Render menu editor
+function renderMenu() {
+  const container = document.getElementById('menuList');
+  container.innerHTML = '';
+  menuState.forEach(item => {
+    const row = document.createElement('div');
+    row.className = 'menu-row';
+    row.innerHTML = `
+      <img src="${escapeHtml(item.img||'')}" alt="${escapeHtml(item.name)}">
+      <div class="flex">
+        <input type="text" class="inp-name" value="${escapeHtml(item.name)}" placeholder="Name">
+        <input type="number" class="inp-price" value="${item.price}" step="0.01" min="0" placeholder="Price">
+        <input type="text" class="inp-desc" value="${escapeHtml(item.desc)}" placeholder="Description">
+        <input type="text" class="inp-img" value="${escapeHtml(item.img||'')}" placeholder="Image URL" style="width:220px;">
+        <label class="inp-available" style="align-self:center; margin-left:auto;">Available <input type="checkbox" class="inp-available-cb" ${item.available?'checked':''} style="width:auto;margin-left:0.3rem;"></label>
+        <button class="del-btn" onclick="removeMenuItem('${escapeHtml(item.id)}')" style="background:transparent;border:none;color:var(--status-bad);cursor:pointer;">Delete</button>
+      </div>
+    `;
+    container.appendChild(row);
+  });
+}
+
+// Remove item
+function removeMenuItem(id) {
+  menuState = menuState.filter(m => m.id !== id);
+  renderMenu();
+}
+
+// Add item
+function addMenuItem() {
+  const name = document.getElementById('newName').value.trim();
+  const desc = document.getElementById('newDesc').value.trim();
+  const price = parseFloat(document.getElementById('newPrice').value || 0);
+  const available = document.getElementById('newAvailable').checked;
+  if (!name || !desc || isNaN(price)) return;
+  const item = { id: 'item-' + Date.now(), name, price, desc, img: '', available };
+  menuState.push(item);
+  renderMenu();
+  document.getElementById('newName').value='';
+  document.getElementById('newDesc').value='';
+  document.getElementById('newPrice').value='';
+}
+
+// Save menu
+document.getElementById('saveMenuBtn').onclick = async () => {
+  // sync inputs into menuState
+  const rows = document.querySelectorAll('.menu-row');
+  rows.forEach((row, idx) => {
+    const inpName = row.querySelector('.inp-name').value.trim();
+    const inpPrice = parseFloat(row.querySelector('.inp-price').value || 0);
+    const inpDesc = row.querySelector('.inp-desc').value.trim();
+    const inpImg = row.querySelector('.inp-img').value.trim();
+    const cb = row.querySelector('.inp-available-cb').checked;
+    if (menuState[idx]) {
+      menuState[idx].name = inpName;
+      menuState[idx].price = inpPrice;
+      menuState[idx].desc = inpDesc;
+      menuState[idx].img = inpImg;
+      menuState[idx].available = cb;
+    }
+  });
+
+  if (CONFIG.DEMO_MODE || !CONFIG.API_URL) {
+    localStorage.setItem('sjk6Menu', JSON.stringify(menuState));
+    renderMenu();
+    document.getElementById('menuSaveMsg').innerHTML = '<span class="saved">Menu saved (demo).</span>';
+    return;
+  }
+  // Live mode: POST via hidden form
+  const form = document.createElement('form');
+  form.method = 'POST';
+  form.action = apiUrl('updatemenu', '&key=' + encodeURIComponent(CONFIG.ADMIN_KEY || 'sjk6admin'));
+  form.target = 'menuIframe';
+  const hiddenInputs = [
+    {name:'menu', value: JSON.stringify(menuState)}
+  ];
+  hiddenInputs.forEach(i => { const el = document.createElement('input'); el.type='hidden'; el.name=i.name; el.value=i.value; form.appendChild(el); });
+  const iframe = document.getElementById('menuIframe') || (()=>{const el=document.createElement('iframe'); el.name='menuIframe'; el.style.display='none'; document.body.appendChild(el); return el;})();
+  form.submit();
+  document.getElementById('menuSaveMsg').innerHTML = '<span class="saved">Menu saved.</span>';
+};
+
+// Save orders state (demo)
+function saveOrders() {
+  if (CONFIG.DEMO_MODE || !CONFIG.API_URL) {
+    localStorage.setItem('sjk6Orders', JSON.stringify(ordersState));
+  }
+}
+
+function escapeHtml(s) {
+  return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":"&#39;"}[c]));
+}
+
+// Init
+window.addEventListener('load', () => {
+  // Restore demo menu if exists
+  if (CONFIG.DEMO_MODE || !CONFIG.API_URL) {
+    const saved = localStorage.getItem('sjk6Menu');
+    if (saved) { try { menuState = JSON.parse(saved); } catch(e) {} }
+    modeIndicator();
+  } else {
+    modeIndicator();
+  }
+});
+</script>
+
+</body>
+</html>
