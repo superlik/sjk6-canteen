@@ -126,6 +126,18 @@
       .orders table { display:block; overflow-x:auto; }
       .kitchen-table { display:block; overflow-x:auto; }
     }
+
+    @media print {
+      header, nav, .mode-indicator, .bulk-bar, .add-form, button, a { display:none !important; }
+      body { background:#fff !important; color:#000 !important; font-size:10pt; }
+      main { margin:0; padding:0; max-width:none; }
+      .card { border:none !important; padding:0 !important; box-shadow:none !important; }
+      #tabKitchen { display:block !important; }
+      .card:not(#tabKitchen) { display:none !important; }
+      .kitchen-table, .kitchen-table th, .kitchen-table td { border:1px solid #000 !important; padding:6px 8px !important; font-size:11pt !important; }
+      .kitchen-table tbody tr { break-inside:avoid; }
+      .kitchen-table .status-badge { display:inline-block; }
+    }
   </style>
 </head>
 <body>
@@ -151,9 +163,28 @@
   </div>
 </div>
 
+<!-- NOT AUTHORIZED SCREEN (hidden until needed) -->
+<div id="unauthorizedScreen" style="display:none;">
+  <div class="card login" style="max-width:520px; margin:4rem auto;">
+    <h2 style="color:var(--status-cancelled); text-align:center;">Not Authorized</h2>
+    <p style="text-align:center;">You&apos;re signed in as <strong id="unauthEmail"></strong> but this account isn&apos;t an admin yet.</p>
+    <p style="margin-top:.75rem; text-align:center;">Your User ID (UID):</p>
+    <div style="display:flex;gap:.5rem;margin-top:.25rem;justify-content:center;">
+      <input type="text" id="uidField" readonly style="flex:1;font-family:monospace;font-size:.8rem;text-align:center;">
+      <button type="button" id="copyUidBtn" style="width:auto;">Copy</button>
+    </div>
+    <p style="margin-top:1rem;font-size:.85rem;color:var(--muted);text-align:center;">To grant access: Firebase Console &rarr; Firestore &rarr; create collection <code>admins</code> &rarr; add document with ID = your UID above (any field), then reload this page.</p>
+    <button type="button" id="signOutBtn2" style="width:100%;margin-top:1rem;background:#666;">Sign out</button>
+  </div>
+</div>
+
 <!-- APP SCREEN (hidden until login) -->
 <div id="appScreen" style="display:none;">
   <div class="mode-indicator demo" id="modeInd"></div>
+  <header style="display:flex;justify-content:space-between;align-items:center;padding:0 .5rem;margin-bottom:.5rem;">
+    <div></div>
+    <button type="button" id="logoutBtn" class="btn-icon" title="Sign out" style="font-size:.9rem;">🚪</button>
+  </header>
   <nav role="tablist" aria-label="Admin sections">
     <ul>
       <li class="active" id="tabOrdersBtn" role="tab" aria-selected="true">Orders</li>
@@ -192,6 +223,7 @@
         </table>
       </div>
       <p id="kitchenEmpty" style="color:var(--muted); text-align:center; margin:1rem 0;">No paid orders yet.</p>
+      <p style="margin-top:.75rem;"><button type="button" id="printKitchenBtn" style="padding:.4rem .8rem;">Print kitchen sheet</button></p>
     </section>
 
     <!-- Menu tab -->
@@ -260,7 +292,7 @@
 <script src="../menu-data.js"></script>
 <script type="module">
 import * as firebaseInit from './firebase-init.js';
-import { writeBatch, doc, collection } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { writeBatch, doc, collection, getDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 // -------- State --------
 let db = null;
@@ -372,6 +404,19 @@ async function doLogin(){
   finally { btn.disabled = false; btn.textContent = 'Login'; }
 }
 
+// -------- Admin check (claims + admins collection) --------
+async function isAdminUser(user){
+  if (!user) return false;
+  try {
+    const tok = await user.getIdTokenResult(true);
+    if (tok.claims && tok.claims.admin === true) return true;
+  } catch(e){}
+  try {
+    const snap = await getDoc(doc(db, 'admins', user.uid));
+    return snap.exists();
+  } catch(e){ return false; }
+}
+
 // -------- Tabs --------
 function showTab(tab){
   const tabs = { orders: 'tabOrders', menu: 'tabMenu', kitchen: 'tabKitchen', settings: 'tabSettings' };
@@ -397,6 +442,7 @@ async function initApp(){
   if (!configured) {
     document.getElementById('loginScreen').style.display = 'block';
     document.getElementById('appScreen').style.display = 'none';
+    document.getElementById('unauthorizedScreen').style.display = 'none';
     document.getElementById('loginMsg').innerHTML =
       'Firebase not configured.<br>Open <code>firebase-config.js</code>, paste your config, set <code>FIREBASE_ENABLED = true</code>.';
     return;
@@ -405,13 +451,24 @@ async function initApp(){
   auth = firebaseInit.auth;
   await new Promise(resolve => firebaseInit.onAuth((user) => { currentUser = user; resolve(); }));
   if (currentUser) {
+    const admin = await isAdminUser(currentUser);
+    if (!admin) {
+      document.getElementById('loginScreen').style.display = 'none';
+      document.getElementById('appScreen').style.display = 'none';
+      document.getElementById('unauthorizedScreen').style.display = 'block';
+      document.getElementById('unauthEmail').textContent = currentUser.email;
+      document.getElementById('uidField').value = currentUser.uid;
+      return;
+    }
     document.getElementById('loginScreen').style.display = 'none';
     document.getElementById('appScreen').style.display = 'block';
+    document.getElementById('unauthorizedScreen').style.display = 'none';
     modeIndicate();
     loadData();
   } else {
     document.getElementById('loginScreen').style.display = 'block';
     document.getElementById('appScreen').style.display = 'none';
+    document.getElementById('unauthorizedScreen').style.display = 'none';
     document.getElementById('loginMsg').textContent = 'Not signed in.';
   }
 }
@@ -419,9 +476,18 @@ async function initApp(){
 // -------- Orders --------
 async function loadData(){
   if (!db) return;
-  firebaseInit.watchOrders((orders) => { ordersState = orders; renderOrders(); renderKitchen(); });
-  firebaseInit.watchMenu((list) => { menuState = list; renderMenu(); });
-  firebaseInit.watchDeadline((d) => { orderDeadline = d; renderDeadlineStatus(); });
+  firebaseInit.watchOrders(
+    (orders) => { ordersState = orders; renderOrders(); renderKitchen(); },
+    (err) => { showToast('Orders feed error: ' + err.message, 'error'); }
+  );
+  firebaseInit.watchMenu(
+    (list) => { menuState = list; renderMenu(); },
+    (err) => { showToast('Menu feed error: ' + err.message, 'error'); }
+  );
+  firebaseInit.watchDeadline(
+    (d) => { orderDeadline = d; renderDeadlineStatus(); },
+    (err) => { showToast('Deadline feed error: ' + err.message, 'error'); }
+  );
 }
 
 function renderOrders(){
@@ -821,6 +887,32 @@ document.getElementById('addMenuItemBtn').addEventListener('click', addMenuItem)
 // Enter key in add-form inputs triggers Add
 document.querySelectorAll('#newName, #newDesc, #newPrice').forEach(el=>{
   el.addEventListener('keydown', e => { if (e.key === 'Enter') addMenuItem(); });
+});
+
+// -------- Logout / unauthorized / print --------
+async function doLogout(){
+  try { await firebaseInit.signOutUser(); } catch(e){}
+  currentUser = null;
+  document.getElementById('appScreen').style.display = 'none';
+  document.getElementById('unauthorizedScreen').style.display = 'none';
+  document.getElementById('loginScreen').style.display = 'block';
+  document.getElementById('loginMsg').textContent = '';
+  document.getElementById('password').value = '';
+  showToast('Signed out', 'info');
+}
+document.getElementById('logoutBtn').addEventListener('click', doLogout);
+document.getElementById('signOutBtn2').addEventListener('click', doLogout);
+document.getElementById('copyUidBtn').addEventListener('click', ()=>{
+  const field = document.getElementById('uidField');
+  navigator.clipboard?.writeText(field.value).then(
+    ()=>showToast('UID copied', 'success'),
+    ()=>{ field.select(); document.execCommand('copy'); showToast('UID copied', 'success'); }
+  );
+});
+document.getElementById('printKitchenBtn').addEventListener('click', ()=>{
+  // Ensure kitchen totals are up to date, then print
+  renderKitchen();
+  window.print();
 });
 
 initApp();

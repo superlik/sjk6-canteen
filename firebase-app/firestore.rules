@@ -1,37 +1,66 @@
 /*
   Firestore Security Rules for SJK6 Canteen
   -------------------------------------------------
-  1. Firebase Console → Firestore → Rules → Replace all rules
-  2. For production, tighten the conditions further (custom claims, etc.)
+  HARDENED VERSION — admin-only writes.
+
+  An "admin" is a signed-in user who EITHER:
+    (a) has a custom claim  admin == true  (set with tools/set-admin.js), OR
+    (b) has a document in the  admins/{UID}  collection
+        (add it in Firebase Console: Firestore → Start collection "admins"
+         → Document ID = the user's UID from Authentication → Users)
+
+  Deploy: Firebase Console → Firestore → Rules → paste → Publish
 -------------------------------------------------- */
 rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // ---------- Menu collection ----------
+    // ---- Helper: is the caller an admin? ----
+    function isAdmin() {
+      return request.auth != null && (
+        request.auth.token.admin == true ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // ---------- Menu ----------
+    // Public read (parents browse), admin-only write.
     match /menu/{menuDoc} {
-      // Anyone can read the menu (parents browsing)
       allow read: if true;
-
-      // Only authenticated admins can create/update/delete
-      // Admin is logged in via email/password in admin.html
-      allow create, update: if request.auth != null;
-      allow delete: if request.auth != null;
+      allow create, update, delete: if isAdmin();
     }
 
-    // ---------- Orders collection ----------
+    // ---------- Orders ----------
+    // Anyone may submit an order; only admins can read/update/delete.
     match /orders/{orderDoc} {
-      // Anyone can submit an order (parents filling the form)
       allow create: if true;
-
-      // Only authenticated admins can read/update/delete orders
-      allow read, update, delete: if request.auth != null;
+      allow read, update, delete: if isAdmin();
     }
 
-    // ---------- Auth-protected writes ----------
-    // Any authenticated user can write (used by admin login)
-    allow write: if request.auth != null;
-    allow read: if request.auth != null;
+    // ---------- Config (order deadline, weekly schedule) ----------
+    // Public read (parent page watches the deadline), admin-only write.
+    match /config/{configDoc} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // ---------- Students (optional roster) ----------
+    // Public read (parent page autocomplete), admin-only write.
+    match /students/{studentDoc} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // ---------- Admins registry ----------
+    // A user may read their own record (so the dashboard can verify access).
+    // Nobody can write from the client — add/remove admins in the console
+    // (or with the Admin SDK). This prevents privilege escalation.
+    match /admins/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow write: if false;
+    }
+
+    // Everything else: deny by default (no catch-all allow).
   }
 }

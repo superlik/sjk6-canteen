@@ -34,11 +34,13 @@ export async function uploadMenuImage(file, itemId) {
 export { storage };
 
 // ---- Menu ----
-export function watchMenu(cb) {
+export function watchMenu(cb, errCb) {
   const q = query(menuCol, orderBy("name"));
-  return onSnapshot(q, (snap) => {
-    cb(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
-  });
+  return onSnapshot(
+    q,
+    (snap) => cb(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
+    (err) => { if (errCb) errCb(err); }
+  );
 }
 
 export async function saveMenuItem(item) {
@@ -72,11 +74,11 @@ export async function seedMenu(items) {
 // ---- Settings (order deadline) ----
 const settingsDoc = doc(db, "config", "orderDeadline");
 
-export function watchDeadline(cb) {
+export function watchDeadline(cb, errCb) {
   return onSnapshot(settingsDoc, (snap) => {
     const data = snap.exists() ? snap.data() : null;
     cb(data ? data.deadline : null);
-  });
+  }, err => { if (errCb) errCb(err); });
 }
 
 export async function setDeadline(value) {
@@ -84,11 +86,13 @@ export async function setDeadline(value) {
 }
 
 // ---- Orders ----
-export function watchOrders(cb) {
+export function watchOrders(cb, errCb) {
   const q = query(ordersCol, orderBy("createdAt", "desc"));
-  return onSnapshot(q, (snap) => {
-    cb(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
-  });
+  return onSnapshot(
+    q,
+    (snap) => cb(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
+    (err) => { if (errCb) errCb(err); }
+  );
 }
 
 export async function addOrder(order) {

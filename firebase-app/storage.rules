@@ -1,16 +1,26 @@
-/*
-  Cloud Storage Security Rules for SJK6 Canteen
-  -------------------------------------------------
-  Firebase Console → Storage → Rules → Replace all rules
--------------------------------------------------- */
 rules_version = '2';
-
 service firebase.storage {
   match /b/{bucket}/o {
-    // Menu item images: anyone can read, authenticated users can upload/delete
+    // ---- Helper: admin check ----
+    function isAdmin() {
+      return request.auth != null && (
+        request.auth.token.admin == true ||
+        firestore.exists(/databases/(default)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // ---------- Menu images ----------
+    // Anyone can view photos; only admins can upload (with limits).
     match /menu-images/{allPaths=**} {
       allow read: if true;
-      allow write: if request.auth != null;
+      allow write: if isAdmin()
+                   && request.resource.size <= 5 * 1024 * 1024        // max 5 MB
+                   && request.resource.contentType.matches('image/(jpeg|png|gif|webp)');
+    }
+
+    // Deny everything else.
+    match /{allPaths=**} {
+      allow read, write: if false;
     }
   }
 }
