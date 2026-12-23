@@ -174,7 +174,12 @@
       <button type="button" id="copyUidBtn" style="width:auto;">Copy</button>
     </div>
     <p style="margin-top:1rem;font-size:.85rem;color:var(--muted);text-align:center;">To grant access: Firebase Console &rarr; Firestore &rarr; create collection <code>admins</code> &rarr; add document with ID = your UID above (any field), then reload this page.</p>
-    <button type="button" id="signOutBtn2" style="width:100%;margin-top:1rem;background:#666;">Sign out</button>
+    <p style="font-size:.85rem;color:var(--muted);text-align:center;margin-top:.5rem;">Alternatively, add your email to <code>ADMIN_EMAILS</code> in <code>firebase-config.js</code>.</p>
+    <p id="unauthDebug" style="font-size:.75rem;color:#c62828;text-align:center;margin-top:.75rem;word-break:break-word;"></p>
+    <div style="display:flex;gap:.5rem;margin-top:1rem;">
+      <button type="button" id="recheckBtn" style="flex:1;">Re-check access</button>
+      <button type="button" id="signOutBtn2" style="flex:1;background:#666;">Sign out</button>
+    </div>
   </div>
 </div>
 
@@ -404,17 +409,42 @@ async function doLogin(){
   finally { btn.disabled = false; btn.textContent = 'Login'; }
 }
 
-// -------- Admin check (claims + admins collection) --------
+// -------- Admin check (email allowlist + claims + admins collection) --------
 async function isAdminUser(user){
   if (!user) return false;
+  const details = [];
+
+  // 1) Email allowlist (simplest — set in firebase-config.js)
+  const allowed = (window.ADMIN_EMAILS || []).map(s => String(s).toLowerCase().trim());
+  const email = String(user.email || '').toLowerCase().trim();
+  if (email && allowed.includes(email)) {
+    window.__ADMIN_CHECK = 'email allowlist ✅';
+    return true;
+  }
+  details.push('email not in ADMIN_EMAILS');
+
+  // 2) Custom claim admin == true
   try {
     const tok = await user.getIdTokenResult(true);
-    if (tok.claims && tok.claims.admin === true) return true;
-  } catch(e){}
+    if (tok.claims && tok.claims.admin === true) {
+      window.__ADMIN_CHECK = 'custom claim ✅';
+      return true;
+    }
+    details.push('claim admin: absent');
+  } catch(e){ details.push('claims: ' + (e.code || e.message)); }
+
+  // 3) admins/{uid} document
   try {
     const snap = await getDoc(doc(db, 'admins', user.uid));
-    return snap.exists();
-  } catch(e){ return false; }
+    if (snap.exists()) {
+      window.__ADMIN_CHECK = 'admins/' + user.uid + ' ✅';
+      return true;
+    }
+    details.push('admins/' + user.uid + ': NOT FOUND (check the doc ID matches your UID exactly)');
+  } catch(e){ details.push('admins read: ' + (e.code || e.message)); }
+
+  window.__ADMIN_CHECK = details.join(' • ');
+  return false;
 }
 
 // -------- Tabs --------
@@ -458,6 +488,7 @@ async function initApp(){
       document.getElementById('unauthorizedScreen').style.display = 'block';
       document.getElementById('unauthEmail').textContent = currentUser.email;
       document.getElementById('uidField').value = currentUser.uid;
+      document.getElementById('unauthDebug').textContent = window.__ADMIN_CHECK || '';
       return;
     }
     document.getElementById('loginScreen').style.display = 'none';
@@ -902,6 +933,7 @@ async function doLogout(){
 }
 document.getElementById('logoutBtn').addEventListener('click', doLogout);
 document.getElementById('signOutBtn2').addEventListener('click', doLogout);
+document.getElementById('recheckBtn').addEventListener('click', () => initApp());
 document.getElementById('copyUidBtn').addEventListener('click', ()=>{
   const field = document.getElementById('uidField');
   navigator.clipboard?.writeText(field.value).then(

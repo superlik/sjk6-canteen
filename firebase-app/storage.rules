@@ -2,8 +2,10 @@ rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
     // ---- Helper: admin check ----
+    // Admin if ANY of: email allowlist, custom claim, or admins/{uid} doc.
     function isAdmin() {
       return request.auth != null && (
+        request.auth.token.email in ['for8verlik@gmail.com'] ||
         request.auth.token.admin == true ||
         firestore.exists(/databases/(default)/documents/admins/$(request.auth.uid))
       );

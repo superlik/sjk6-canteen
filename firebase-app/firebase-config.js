@@ -16,3 +16,13 @@ window.FIREBASE_CONFIG = {
 
 // Set true now that the config is filled in.
 window.FIREBASE_ENABLED = true;
+
+// ------------------------------------------------------------
+// ADMIN ACCESS
+// ------------------------------------------------------------
+// Any email in this list gets admin access (no extra setup needed).
+// Add more admins here, then also add them to firestore.rules +
+// storage.rules so the server-side checks match.
+window.ADMIN_EMAILS = [
+  "for8verlik@gmail.com"
+];
