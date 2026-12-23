@@ -1,10 +1,11 @@
 // ------------------------------------------------------------
 // Shared Firebase initialisation + helpers (modular SDK via CDN)
+// SJK6 Canteen — per-school-day menus and orders
 // ------------------------------------------------------------
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {
   getFirestore, collection, doc, onSnapshot, addDoc, setDoc,
-  updateDoc, deleteDoc, query, orderBy, writeBatch, serverTimestamp
+  updateDoc, deleteDoc, writeBatch, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged
@@ -20,8 +21,10 @@ const storage = getStorage(app);
 
 const menuCol = collection(db, "menu");
 const ordersCol = collection(db, "orders");
+const studentsCol = collection(db, "students");
+const scheduleDoc = doc(db, "config", "schedule");
 
-// ---- Storage (photo uploads) ----
+// ---- Storage (menu photos) ----
 export async function uploadMenuImage(file, itemId) {
   if (!file) return null;
   const safeName = String(file.name || 'photo').replace(/[^a-zA-Z0-9._-]/g, '_');
@@ -30,31 +33,32 @@ export async function uploadMenuImage(file, itemId) {
   await uploadBytes(sRef, file);
   return await getDownloadURL(sRef);
 }
-
 export { storage };
 
 // ---- Menu ----
+// Each item: { name, price, desc, img, available, days:['mon',..], expiresAt }
 export function watchMenu(cb, errCb) {
-  const q = query(menuCol, orderBy("name"));
   return onSnapshot(
-    q,
-    (snap) => cb(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
+    menuCol,
+    (snap) => cb(
+      snap.docs
+        .map((d) => ({ id: d.id, ...d.data() }))
+        .sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')))
+    ),
     (err) => { if (errCb) errCb(err); }
   );
 }
 
 export async function saveMenuItem(item) {
   const { id, ...rest } = item;
-  if (id && !String(id).startsWith("item-")) {
+  if (id) {
     await setDoc(doc(db, "menu", id), rest, { merge: true });
   } else {
     await addDoc(menuCol, rest);
   }
 }
 
-export async function deleteMenuItem(docId) {
-  await deleteDoc(doc(db, "menu", docId));
-}
+export async function deleteMenuItem(id) { await deleteDoc(doc(db, "menu", id)); }
 
 export async function seedMenu(items) {
   const batch = writeBatch(db);
@@ -65,54 +69,111 @@ export async function seedMenu(items) {
       price: Number(it.price) || 0,
       desc: it.desc || "",
       img: it.img || "",
-      available: it.available !== false
+      available: true,
+      days: it.days || ["mon", "tue", "wed", "thu", "fri"]
     });
   });
   await batch.commit();
 }
 
-// ---- Settings (order deadline) ----
-const settingsDoc = doc(db, "config", "orderDeadline");
-
-export function watchDeadline(cb, errCb) {
-  return onSnapshot(settingsDoc, (snap) => {
-    const data = snap.exists() ? snap.data() : null;
-    cb(data ? data.deadline : null);
-  }, err => { if (errCb) errCb(err); });
+// ---- Schedule (per-day cutoffs) ----
+// { cutoffTime:'09:00', daysBefore:0, orderingPaused:false, closedDates:['2026-12-25'] }
+export function watchSchedule(cb, errCb) {
+  return onSnapshot(
+    scheduleDoc,
+    (snap) => cb(snap.exists() ? snap.data() : {}),
+    (err) => { if (errCb) errCb(err); }
+  );
 }
 
-export async function setDeadline(value) {
-  await setDoc(settingsDoc, { deadline: value });
+export async function setSchedule(cfg) {
+  await setDoc(scheduleDoc, cfg, { merge: true });
 }
+
+// ---- Students ----
+export function watchStudents(cb, errCb) {
+  return onSnapshot(
+    studentsCol,
+    (snap) => cb(
+      snap.docs
+        .map((d) => ({ id: d.id, ...d.data() }))
+        .sort((a, b) => String(a.class || '').localeCompare(String(b.class || '')) || String(a.name || '').localeCompare(String(b.name || '')))
+    ),
+    (err) => { if (errCb) errCb(err); }
+  );
+}
+
+export async function saveStudent(s) {
+  const { id, ...rest } = s;
+  if (id) {
+    await setDoc(doc(db, "students", id), rest, { merge: true });
+  } else {
+    await addDoc(studentsCol, rest);
+  }
+}
+
+export async function importStudents(rows) {
+  const batch = writeBatch(db);
+  (rows || []).forEach((r) => {
+    const ref = doc(collection(db, "students"));
+    batch.set(ref, {
+      name: r.name || "",
+      class: r.class || "",
+      parentEmail: r.parentEmail || "",
+      active: true
+    });
+  });
+  await batch.commit();
+  return (rows || []).length;
+}
+
+export async function deleteStudent(id) { await deleteDoc(doc(db, "students", id)); }
 
 // ---- Orders ----
+// Each order: { id, day:'mon', serveDate:'2026-12-24', timestamp, parentName,
+//               studentName, studentClass, remarks, items:[{id,name,price,qty}],
+//               total, status:'pending', paymentStatus:'unpaid' }
+// No orderBy() on the query on purpose: documents missing createdAt (e.g. added
+// by hand in the console) would silently disappear. Sort client-side instead.
 export function watchOrders(cb, errCb) {
-  const q = query(ordersCol, orderBy("createdAt", "desc"));
   return onSnapshot(
-    q,
-    (snap) => cb(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
+    ordersCol,
+    (snap) => {
+      const ts = (d) => (d.createdAt && typeof d.createdAt.toMillis === 'function')
+        ? d.createdAt.toMillis()
+        : (Date.parse(d.timestamp || '') || 0);
+      cb(
+        snap.docs
+          .map((d) => ({ id: d.id, ...d.data() }))
+          .sort((a, b) => ts(b) - ts(a))
+      );
+    },
     (err) => { if (errCb) errCb(err); }
   );
 }
 
 export async function addOrder(order) {
   const { id, ...rest } = order;
-  await addDoc(ordersCol, { ...rest, createdAt: serverTimestamp() });
+  // Firestore generates its own doc id; keep the human order number (ORD-…)
+  // so staff see the same reference parents get in the WhatsApp message.
+  await addDoc(ordersCol, {
+    ...rest,
+    ...(id ? { orderNo: id } : {}),
+    createdAt: serverTimestamp()
+  });
 }
 
-export async function updateOrderStatus(docId, status) {
-  await updateDoc(doc(db, "orders", docId), { status });
+export async function updateOrder(id, patch) {
+  await updateDoc(doc(db, "orders", id), patch);
+}
+
+export async function updateOrderStatus(id, status) {
+  await updateDoc(doc(db, "orders", id), { status });
 }
 
 // ---- Auth ----
-export function signIn(email, pwd) {
-  return signInWithEmailAndPassword(auth, email, pwd);
-}
-export function signOutUser() {
-  return signOut(auth);
-}
-export function onAuth(cb) {
-  return onAuthStateChanged(auth, cb);
-}
+export function signIn(email, pwd) { return signInWithEmailAndPassword(auth, email, pwd); }
+export function signOutUser() { return signOut(auth); }
+export function onAuth(cb) { return onAuthStateChanged(auth, cb); }
 
 export { db, auth };

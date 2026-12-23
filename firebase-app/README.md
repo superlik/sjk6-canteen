@@ -1,15 +1,33 @@
-# SJK6 Canteen — Firebase Setup Guide
+# SJK6 Canteen — Firebase Version
 
-## What this is
+A per-day canteen ordering system for SJK6:
 
-This is the **Firebase version** of the canteen ordering system:
-- `index.html` — parent ordering page (real-time menu from Firestore)
-- `admin.html` — admin dashboard (login with Firebase Auth, view/edit orders and menu)
-- `firebase-init.js` — shared Firebase SDK setup
-- `firebase-config.js` — your Firebase project credentials (paste here)
+- `index.html` — parent ordering page (menus and orders per school day, Mon–Fri)
+- `admin.html` — admin dashboard (login with Firebase Auth, orders, kitchen, menu by day, students, schedule settings)
+- `firebase-init.js` — shared Firebase SDK setup + data helpers
+- `firebase-config.js` — your Firebase project credentials + admin email allowlist
+- `schedule-util.js` — shared school-day / cutoff / holiday helpers
 - `firestore.rules` — Firestore security rules
-- `storage.rules` — Cloud Storage security rules (for photo uploads)
-- `menu-data.js` — default menu data (used to seed Firestore)
+- `storage.rules` — Cloud Storage security rules (menu photos)
+- `menu-data.js` (in the parent folder) — default menu used by **Seed default menu**
+
+## How the per-day model works
+
+- Canteen runs on **school days, Monday to Friday**. Each menu dish can be ticked for any
+  combination of Mon–Fri (no days ticked = served every school day).
+- Parents see the next open school day by default and can pick any day in the current/next
+  school week from the day strip.
+- Every order is tied to a single serving day (`serveDate`, e.g. `2026-12-24`) and a weekday
+  key (`day`, e.g. `thu`). Food is served **the same day** — there is no weekly/Friday collection.
+- Each day has its own automatic **order cutoff** (e.g. "1 day before, 09:00"). After the
+  cutoff passes, that day becomes **closed** on the parent page and the submit button is
+  disabled. The admin can also pause all ordering and add holidays / no-canteen dates.
+- Dishes can be marked unavailable or given an expiry date; unavailable/expired dishes are
+  hidden from parents and never counted in their cart.
+- The admin **Kitchen** tab totals dishes for confirmed/collected orders, per day, with a
+  per-class packing list and a print-friendly sheet.
+
+---
 
 ## Setup (~15 minutes, one-time)
 
@@ -21,146 +39,116 @@ This is the **Firebase version** of the canteen ordering system:
 ### Step 2: Register a Web app
 1. In the project overview, click the **Web (`</>`)** icon.
 2. Nickname: `sjk6-canteen-web` → Register app.
-3. You'll see a `firebaseConfig` object — **keep this page open**, you'll copy it next.
+3. Copy the `firebaseConfig` object shown.
 
 ### Step 3: Enable Firestore
-1. Firebase console → **Build → Firestore Database** → Create database.
+1. **Build → Firestore Database → Create database**.
 2. Choose **Production mode**, pick a region (e.g. `asia-southeast1` — Singapore).
-3. Firestore is now empty — you'll seed it from the admin page later.
+3. Firestore starts empty — you'll seed the menu from the admin page later.
 
 ### Step 4: Enable Authentication
-1. Firebase console → **Build → Authentication** → Get started.
-2. In **Sign-in method**, enable **Email/Password**.
-3. Go to **Users** tab → **Add user**:
-   - Email: e.g. `canteen@yourdomain.com` (or any email)
-   - Password: a strong password
-   - This is your admin login for `admin.html`
+1. **Build → Authentication → Get started**.
+2. Under **Sign-in method**, enable **Email/Password**.
+3. **Users → Add user** — this email/password is the admin login for `admin.html`.
+4. Enable **Cloud Storage** (needed for photo uploads).
 
-### Step 4b: Enable admin access (one-time)
-After creating your admin user, grant the account admin privileges.
+### Step 4b: Grant admin access (one-time)
+Any of these works (rules accept all three):
 
-**Easiest (admins collection):** open the admin dashboard (`admin.html`), log in with your admin account, and it will show a **"Not Authorized"** screen with your UID. Copy it, then in Firebase Console → Firestore → create collection `admins` → add a document whose **ID** is your UID (e.g. `abc123xyz`) with any field.
-
-**Alternative (custom claims):** run `tools/set-admin.js <user-email>` from the `tools/` folder (requires `npm install` and a service-account key). This sets the `admin` custom claim; the dashboard also accepts that.
+- **Email allowlist (easiest):** put your admin email(s) in `ADMIN_EMAILS` in
+  `firebase-config.js`:
+  ```js
+  window.ADMIN_EMAILS = ['you@example.com'];
+  ```
+  Keep the same emails in the `for8verlik@gmail.com` slots in `firestore.rules` and
+  `storage.rules` and publish them.
+- **admins collection:** open `admin.html`, log in; if not yet authorized the page shows
+  your UID. In Firestore create collection `admins` → document with **ID = your UID**
+  (any field), then click **Re-check access** or reload.
+- **Custom claim:** `cd tools && npm install && node set-admin.js you@example.com`
+  with a service-account key, which sets `admin: true` on the account.
 
 ### Step 5: Publish Firestore rules
-1. Firestore → **Rules** tab.
-2. Replace everything with the contents of `firebase-app/firestore.rules` (from this folder).
-3. Click **Publish**.
+Firestore → **Rules** → paste the contents of `firestore.rules` → **Publish**.
 
-### Step 6: Publish Storage rules (for photo uploads)
-1. Firebase console → **Storage** → **Rules** tab.
-2. Replace everything with the contents of `firebase-app/storage.rules` (from this folder).
-3. Click **Publish**.
+### Step 6: Publish Storage rules
+Storage → **Rules** → paste the contents of `storage.rules` → **Publish**.
 
 ### Step 7: Paste your config
-1. Open `firebase-config.js` in this folder.
-2. Replace the empty values with your `firebaseConfig`:
-   ```js
-   window.FIREBASE_CONFIG = {
-     apiKey: "AIza...",
-     authDomain: "sjk6-canteen.firebaseapp.com",
-     projectId: "sjk6-canteen",
-     storageBucket: "sjk6-canteen.appspot.com",
-     messagingSenderId: "123456789",
-     appId: "1:123:web:abc"
-   };
-   window.FIREBASE_ENABLED = true;
-   ```
+Fill `firebase-config.js` with your `firebaseConfig` values, set
+`window.FIREBASE_ENABLED = true`, and set `window.ADMIN_EMAILS`.
 
-### Step 8: Seed the default menu
-1. Open `admin.html` in a browser (from GitHub Pages or locally).
-2. Log in with the admin email/password you created.
-3. Go to the **Menu** tab → click **Seed default menu**.
-4. The 6 default items (with photos) are written to Firestore.
-5. Edit photos via the **Upload photo** button, or toggle availability each week.
+### Step 8: Seed the menu and set the schedule
+1. Open `admin.html` and log in.
+2. **Menu** tab → **Seed default menu**. Tick which days each dish is served; untick a day
+   to pull it from that day only. Use the bulk bar to set availability/expiry on several
+   dishes at once. Upload photos with 📷 (large images are auto-downscaled).
+3. **Settings** tab:
+   - **Close at** — cutoff time of day.
+   - **Days before the serving day** — 0 (same day), 1, or 2 days before.
+   - **Pause all ordering** — disables all parent orders immediately.
+   - **Holidays / no-canteen days** — add dates, click a date chip to remove it.
+   - Save. The status box shows the next open school day and when its cutoff closes.
 
-### Step 9: Set the order deadline (blocks late orders)
-1. Open `admin.html`, log in, go to the **Settings** tab.
-2. Set an **Order Deadline** (date + time), e.g. this Wednesday 3:00pm.
-3. Click **Save**. Use the quick presets ("This Wed 3:00pm", "Tomorrow 12:00pm") or **Clear** to allow ordering at any time.
-4. The parent order page reads this in real time and blocks submissions after the deadline, showing "⏰ Ordering is closed."
-
-**How it works:** the deadline is stored in the Firestore `config` document `orderDeadline` (field `deadline`, ISO string). `admin.html` reads/writes it via `watchDeadline()` / `setDeadline()`; `index.html` blocks `submitOrder()` once `now >= deadline`.
+The parent page reads the `config/schedule` document in real time, so changes apply
+immediately. It also re-checks the clock every 30 seconds, so a day flips to "closed"
+as soon as its cutoff passes.
 
 ---
 
-## UI Quick Wins (included)
+## Admin dashboard tabs
 
-Both pages include these quality-of-life improvements:
+| Tab | What it does |
+|-----|--------------|
+| **Orders** | Real-time orders, filter by serving day / status / payment, search by order no./name/class, edit status + payment (saved per order), CSV export, stats. |
+| **Kitchen** | Per-day totals to cook (confirmed/collected orders), # orders per dish, packing list grouped by class, print sheet. |
+| **Menu** | Dishes with day checkboxes, price/desc/image editing (auto-save on blur), photo upload, delete, bulk expiry/availability, seed default menu, add dish. |
+| **Students** | Optional roster powering name autocomplete on the parent page; CSV import (`name,class,parentEmail`) and template. |
+| **Settings** | Cutoff time, days-before, pause ordering, holidays. |
 
-- **Toast notifications** — all `alert()`/`confirm()` success/error messages replaced with slide-in toasts (auto-dismiss after 5s, dismissible with × or `Escape`)
-- **Loading skeletons** — shimmer placeholders while the menu loads on the parent page
-- **Input validation** — menu item names/descriptions/prices validated live (red border = invalid); order form uses native `checkValidity()` + `reportValidity()`
-- **Disabled states** — submit buttons disable while saving and show progress text ("Submitting…", "Seeding…"); parent submit button disabled until cart has items (or if ordering is closed)
-- **Mobile-first** — sticky nav, responsive grid (2-col on phones, 3-col on tablets), horizontal-scroll tables, touch-friendly 32px qty buttons
-- **Keyboard navigation** — `Enter` moves email→password→login on admin, `Enter` in add-item fields triggers Add, `Ctrl/Cmd+Enter` submits forms, `Escape` dismisses toasts
-- **Accessibility** — ARIA roles/labels on tabs, tables, quantity controls; `aria-live` for dynamic content
-- **Order status select fix** — status dropdown now correctly pre-selects the current status (was broken by setting `value` attribute on `<select>`)
-- **Auto-save on blur** — menu field edits (name/price/desc/image URL) save to Firestore when you click/tab away
-- **Delete confirmation** — deleting a menu item asks first, and actually deletes from Firestore now
-
----
-
-## How the flow works
-
-```
-Parent (index.html)
-  ├─ menu      → Firestore collection "menu"     (real-time, shows only available dishes)
-  └─ submits   → Firestore collection "orders"   (real-time write)
-
-Admin (admin.html)
-  ├─ login     → Firebase Auth (email/password)
-  ├─ orders    → real-time list, update status
-  └─ menu      → edit / add / delete, upload photos, save to Firestore
-```
-
-**Real-time:** both pages use `onSnapshot`, so a new order appears on
-the admin dashboard the instant a parent submits — no refresh needed.
+Parent page extras: cart per serving day (persisted in `localStorage`), order history
+with a WhatsApp confirmation link per order, optional WhatsApp confirmation link shown
+after submitting (a clickable link — no pop-up blocker issues), toasts, skeleton loader,
+mobile layout and ARIA labels.
 
 ---
 
-## Photo Upload Feature (new)
+## Data model (Firestore)
 
-You can now upload your own food photos directly from the admin dashboard:
+| Collection | Doc | Fields |
+|------------|-----|--------|
+| `menu` | auto | `name, price, desc, img, available, days:['mon'..'fri'], expiresAt?` |
+| `orders` | auto | `orderNo, day, serveDate, timestamp, parentName, studentName, studentClass, remarks, items:[{id,name,price,qty}], total, status, paymentStatus, createdAt, paidAt?` |
+| `config` | `schedule` | `cutoffTime:'HH:MM', daysBefore:0|1|2, orderingPaused:boolean, closedDates:['YYYY-MM-DD']` |
+| `students` | auto | `name, class, parentEmail, active` |
+| `admins` | `<uid>` | any field (presence grants admin) |
 
-1. Open admin → Menu tab
-2. Click the **📷 Upload photo** button next to any dish
-3. Select an image file from your computer
-4. The photo uploads to Firebase Storage → a download URL is generated
-5. The dish's image is updated instantly — visible to parents on the parent page
-6. The URL is also saved to Firestore permanently
+`status`: `pending` → `confirmed` → `collected` (or `cancelled`).
+`paymentStatus`: `unpaid` / `paid` / `waived`.
 
-**Supported images:** JPG, PNG, WebP (any image file)
-
-### How it works under the hood
-- Uses Firebase Cloud Storage with **public read** rules (anyone can view the photos)
-- Only **authenticated admins** can upload
-- Photo URLs are stored in the `menu` collection's `img` field
-- If you ever want to remove a photo, just clear the `img` field or delete the dish
+Security summary (`firestore.rules`):
+- `menu`, `config`, `students`: public read; writes admin-only.
+- `orders`: public create with payload validation; read/update/delete admin-only.
+- `admins`: user can read only their own doc; writes console/Admin SDK only.
+- Storage `menu-images/`: public read; admin-only image writes ≤ 5 MB.
 
 ---
 
-## Hosting options
+## Photo upload
+
+Admin → **Menu** → 📷 next to a dish → pick an image. Images over 300 KB are
+downscaled to max 1200 px JPEG before upload; the download URL is saved to the dish's
+`img` field and appears on the parent page immediately.
+
+---
+
+## Hosting
 
 | Option | How |
 |--------|-----|
-| **GitHub Pages** (current) | Already deployed at `https://superlik.github.io/sjk6-canteen/firebase-app/` |
+| **GitHub Pages** (current) | Deployed from `main`; rebuilds in ~30–60 s after a push (hard-refresh to bust cached JS) |
 | **Firebase Hosting** | `npm i -g firebase-tools && firebase login && firebase init hosting && firebase deploy` |
-| Local testing | Just open `index.html` in a browser (needs internet for Firebase SDK) |
-
----
-
-## Hardening (optional, recommended later)
-
-- **Custom admin claim:** run this once in the Firebase console to mark your admin user:
-  ```js
-  // in Node.js with firebase-admin, or via the Auth "custom claims" UI
-  admin.auth().setCustomUserClaims(uid, { admin: true });
-  ```
-  Then the rules (`request.auth.token.admin == true`) only let that user manage orders/menu.
-- **Anonymous auth for parents:** enable **Anonymous** in Authentication and sign in anonymously in `index.html`.
-  The included rules require *some* auth for writes, which keeps spam out.
+| Local testing | Open `index.html` directly (needs internet for the Firebase SDK). Without config the parent page falls back to demo mode using `localStorage`. |
 
 ---
 
@@ -168,17 +156,18 @@ You can now upload your own food photos directly from the admin dashboard:
 
 | Symptom | Fix |
 |---------|-----|
-| "Firebase not configured" banner | Fill `firebase-config.js` and set `FIREBASE_ENABLED = true` |
-| `permission-denied` on menu read | Check rules are published and user is logged in |
-| `permission-denied` on order submit | Order writes need auth — enable Anonymous sign-in, or log in as admin |
-| Menu items don't show | Click **Seed default menu** in admin once |
-| Photo upload fails | Check Storage rules are published and you're logged in as admin |
-| Upload button doesn't appear | Make sure you're logged into the admin dashboard first |
+| "Firebase not configured" | Fill `firebase-config.js` and set `FIREBASE_ENABLED = true` |
+| Not Authorized on admin | Check `ADMIN_EMAILS`, `admins/{uid}`, or the `admin` custom claim; ensure rules are published |
+| `permission-denied` reading orders/menu writes | Publish `firestore.rules`; make sure you're signed in as admin |
+| Photo upload fails | Publish `storage.rules`; file must be an image ≤ 5 MB after downscaling |
+| Menu empty on parent page | Admin → Menu → Seed default menu (or Add dish); check dish is available and served on that day |
+| Order button disabled | Day is closed (cutoff passed / paused / holiday) or cart is empty |
+| New order missing in admin | Check the serving-day filter and other filters/search; refresh after rules changes |
+| Old orders show no serving date | Legacy orders predate the per-day model; they still appear under **All days** |
 
 ## Optional: migrate from Sheets
 
-If your friend currently uses the Google Sheets version (backend/Code.gs) and wants to move to Firebase:
-1. Follow steps 1–8 above
-2. Export data from Sheets (download .csv)
-3. Use the Firestore structure to map your existing fields
-4. The `seedMenu()` function accepts any array matching `menu-data.js` format
+If your friend currently uses the Google Sheets version (`backend/Code.gs` in the parent
+folder): export the sheet as CSV, then add dishes/students through the admin tabs or import
+students via the CSV import. `seedMenu()` accepts any array matching the `menu-data.js`
+format.

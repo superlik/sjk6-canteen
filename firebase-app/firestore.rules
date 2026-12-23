@@ -1,13 +1,8 @@
 /*
-  Firestore Security Rules for SJK6 Canteen
+  Firestore Security Rules — SJK6 Canteen
   -------------------------------------------------
-  HARDENED VERSION — admin-only writes.
-
-  An "admin" is a signed-in user who EITHER:
-    (a) has a custom claim  admin == true  (set with tools/set-admin.js), OR
-    (b) has a document in the  admins/{UID}  collection
-        (add it in Firebase Console: Firestore → Start collection "admins"
-         → Document ID = the user's UID from Authentication → Users)
+  Admin = user whose email is in the allowlist, OR has the `admin` custom
+  claim, OR has a document at admins/{uid}.
 
   Deploy: Firebase Console → Firestore → Rules → paste → Publish
 -------------------------------------------------- */
@@ -16,11 +11,6 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // ---- Helper: is the caller an admin? ----
-    // Admin if ANY of:
-    //   1. email is in the allowlist below
-    //   2. custom claim admin == true
-    //   3. a document exists at admins/{their UID}
     function isAdmin() {
       return request.auth != null && (
         request.auth.token.email in ['for8verlik@gmail.com'] ||
@@ -29,43 +19,53 @@ service cloud.firestore {
       );
     }
 
-    // ---------- Menu ----------
-    // Public read (parents browse), admin-only write.
+    // Basic sanity checks so the public order endpoint can't be abused.
+    function isValidOrder() {
+      return request.resource.data.keys().hasAll(
+               ['day', 'serveDate', 'items', 'total', 'studentName', 'parentName', 'remarks']
+             )
+        && request.resource.data.items is list
+        && request.resource.data.items.size() > 0
+        && request.resource.data.items.size() <= 25
+        && request.resource.data.total is number
+        && request.resource.data.total >= 0
+        && request.resource.data.total <= 500
+        && request.resource.data.studentName is string
+        && request.resource.data.studentName.size() <= 80
+        && request.resource.data.parentName is string
+        && request.resource.data.parentName.size() <= 80
+        && request.resource.data.remarks is string
+        && request.resource.data.remarks.size() <= 500;
+    }
+
+    // ---------- Menu (per-day dishes) ----------
     match /menu/{menuDoc} {
       allow read: if true;
       allow create, update, delete: if isAdmin();
     }
 
     // ---------- Orders ----------
-    // Anyone may submit an order; only admins can read/update/delete.
     match /orders/{orderDoc} {
-      allow create: if true;
+      allow create: if isValidOrder();
       allow read, update, delete: if isAdmin();
     }
 
-    // ---------- Config (order deadline, weekly schedule) ----------
-    // Public read (parent page watches the deadline), admin-only write.
+    // ---------- Config (cutoff time, holidays) ----------
     match /config/{configDoc} {
       allow read: if true;
       allow write: if isAdmin();
     }
 
-    // ---------- Students (optional roster) ----------
-    // Public read (parent page autocomplete), admin-only write.
+    // ---------- Students roster ----------
     match /students/{studentDoc} {
       allow read: if true;
-      allow write: if isAdmin();
+      allow create, update, delete: if isAdmin();
     }
 
-    // ---------- Admins registry ----------
-    // A user may read their own record (so the dashboard can verify access).
-    // Nobody can write from the client — add/remove admins in the console
-    // (or with the Admin SDK). This prevents privilege escalation.
+    // ---------- Admin registry ----------
     match /admins/{uid} {
       allow read: if request.auth != null && request.auth.uid == uid;
-      allow write: if false;
+      allow write: if false;   // manage in console / Admin SDK only
     }
-
-    // Everything else: deny by default (no catch-all allow).
   }
 }
