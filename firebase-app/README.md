@@ -68,6 +68,16 @@ This is the **Firebase version** of the canteen ordering system:
 4. The 6 default items (with photos) are written to Firestore.
 5. Edit photos via the **Upload photo** button, or toggle availability each week.
 
+### Step 9: Set the order deadline (blocks late orders)
+1. Open `admin.html`, log in, go to the **Settings** tab.
+2. Set an **Order Deadline** (date + time), e.g. this Wednesday 3:00pm.
+3. Click **Save**. Use the quick presets ("This Wed 3:00pm", "Tomorrow 12:00pm") or **Clear** to allow ordering at any time.
+4. The parent order page reads this in real time and blocks submissions after the deadline, showing "⏰ Ordering is closed."
+
+**How it works:** the deadline is stored in the Firestore `config` document `orderDeadline` (field `deadline`, ISO string). `admin.html` reads/writes it via `watchDeadline()` / `setDeadline()`; `index.html` blocks `submitOrder()` once `now >= deadline`.
+
+---
+
 ## How the flow works
 
 ```

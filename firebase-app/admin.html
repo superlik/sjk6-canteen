@@ -56,17 +56,28 @@
     .bulk-bar button.secondary { background:#666; }
     .bulk-bar button.danger { background:var(--status-cancelled); }
     .bulk-bar button:hover { opacity:.9; }
+    .bulk-bar button.preset { background:#fff; border:1px solid var(--border); color:var(--text); }
 
     .menu-row .expiry { font-size:.75rem; color:var(--muted); min-width:120px; }
     .menu-row .expiry.expired { color:var(--status-cancelled); font-weight:600; }
     .menu-row .expiry.soon { color:var(--status-pending); font-weight:600; }
+
+    /* Settings tab */
+    .settings { margin-top:1rem; }
+    .settings .row { display:flex; gap:.5rem; align-items:center; flex-wrap:wrap; margin-bottom:.8rem; }
+    .settings label { font-weight:500; white-space:nowrap; }
+    .settings input[type="datetime-local"] { padding:.4rem; border:1px solid var(--border); border-radius:6px; font-size:.9rem; }
+    .settings .status { padding:.75rem; border-radius:8px; margin-bottom:1rem; border:1px solid var(--border); }
+    .settings .open { background:#e8f5e9; border-color:#c8e6c9; color:#2e7d32; }
+    .settings .closed { background:#ffebee; border-color:#ef9a9a; color:#c62828; }
+    .settings p.hint { font-size:.85rem; color:var(--muted); margin-top:.25rem; }
   </style>
 </head>
 <body>
 
 <header>
   <h1>SJK6 CANTEEN</h1>
-  <small>Admin — Orders & Menu</small>
+  <small>Admin — Orders & Menu & Settings</small>
 </header>
 
 <!-- LOGIN SCREEN -->
@@ -90,6 +101,7 @@
       <li class="active" id="tabOrdersBtn">Orders</li>
       <li id="tabMenuBtn">Menu</li>
       <li id="tabKitchenBtn">Kitchen</li>
+      <li id="tabSettingsBtn">Settings</li>
     </ul>
   </nav>
 
@@ -156,6 +168,31 @@
       </div>
     </section>
 
+    <!-- Settings tab -->
+    <section id="tabSettings" class="card settings" style="display:none;">
+      <h2>Order Deadline</h2>
+      <p style="color:var(--muted); font-size:.9rem; margin-bottom:1rem;">Parents cannot place orders after this time. Leave empty to allow ordering at any time.</p>
+
+      <div class="row">
+        <label>Deadline (date &amp; time):</label>
+        <input type="datetime-local" id="orderDeadlineInput">
+        <button type="button" id="btnSaveDeadline">Save</button>
+        <button type="button" id="btnClearDeadline" class="secondary">Clear</button>
+      </div>
+
+      <div class="row" style="margin-top:.5rem;">
+        <button type="button" class="preset" data-preset="wed3">This Wed 3:00pm</button>
+        <button type="button" class="preset" data-preset="wed5">This Wed 5:00pm</button>
+        <button type="button" class="preset" data-preset="tomorrow">Tomorrow 12:00pm</button>
+        <button type="button" class="preset" data-preset="none">No deadline</button>
+      </div>
+
+      <div id="deadlineStatus" class="status open">
+        <strong id="deadlineStatusText">Loading deadline…</strong>
+      </div>
+      <p class="hint">Tip: set this every week (e.g. Wednesday 3pm). The parent order page will block submissions after the deadline.</p>
+    </section>
+
   </main>
 </div>
 
@@ -171,14 +208,15 @@ let auth = null;
 let currentUser = null;
 let ordersState = [];
 let menuState = [];
+let orderDeadline = null; // ISO string or null
 
 // -------- Helpers --------
-function escape(s){ return String(s||'').replace(/[&<>\"']/g,c=>({ '&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":\"&#39;\"}[c]) ); }
+function escape(s){ return String(s||'').replace(/[&<>\"']/g,c=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":"&#39;"}[c]) ); }
 function money(n){ return '$' + Number(n||0).toFixed(2); }
 
 // Format date for display
 function formatDateForInput(d){
-  return d.toISOString().slice(0,10);
+  return d.toISOString().slice(0,16);
 }
 function formatDateDisplay(d){
   const now = new Date();
@@ -189,15 +227,54 @@ function formatDateDisplay(d){
   return str;
 }
 
-// Get next Friday (or current if today is Friday before noon)
+// Get next Friday (if today is Friday already, go to the Friday after)
 function getNextFriday(){
   const now = new Date();
   const d = new Date(now);
   const day = d.getDay(); // 0=Sun, 5=Fri
   const daysUntilFri = (5 - day + 7) % 7;
-  d.setDate(d.getDate() + (daysUntilFri === 0 ? 7 : daysUntilFri)); // if today is Fri, get next Fri
+  d.setDate(d.getDate() + (daysUntilFri === 0 ? 7 : daysUntilFri));
   d.setHours(23,59,59,999);
   return d;
+}
+
+// -------- Save helpers --------
+async function saveMenuItemsToFirestore(){
+  for (const item of menuState){
+    await firebaseInit.saveMenuItem(item);
+  }
+}
+async function uploadPhotoAndGetUrl(file, itemId){
+  return await firebaseInit.uploadMenuImage(file, itemId);
+}
+
+// -------- Deadline (order blocking) UI --------
+function renderDeadlineStatus(){
+  const box = document.getElementById('deadlineStatus');
+  const txt = document.getElementById('deadlineStatusText');
+  const input = document.getElementById('orderDeadlineInput');
+  if (!box) return;
+
+  // sync input
+  if (input){
+    input.value = orderDeadline ? orderDeadline.slice(0,16) : '';
+  }
+
+  if (!orderDeadline){
+    box.className = 'status open';
+    txt.innerHTML = '✅ <strong>No deadline set.</strong> Parents can order at any time.';
+    return;
+  }
+  const d = new Date(orderDeadline);
+  const now = new Date();
+  const closed = now >= d;
+  const mins = Math.floor((d - now) / (1000*60));
+  box.className = 'status ' + (closed ? 'closed' : 'open');
+  if (closed){
+    txt.innerHTML = '⏰ <strong>Orders are CLOSED.</strong> Deadline was ' + d.toLocaleString('en-SG', { weekday:'short', day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' });
+  } else {
+    txt.innerHTML = '⏰ Ordering closes ' + d.toLocaleString('en-SG', { weekday:'short', day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' }) + ' (' + Math.max(0,mins) + ' minutes remaining).';
+  }
 }
 
 // -------- Login --------
@@ -219,9 +296,11 @@ function showTab(tab){
   document.getElementById('tabOrders').style.display = tab==='orders' ? 'block' : 'none';
   document.getElementById('tabMenu').style.display = tab==='menu' ? 'block' : 'none';
   document.getElementById('tabKitchen').style.display = tab==='kitchen' ? 'block' : 'none';
+  document.getElementById('tabSettings').style.display = tab==='settings' ? 'block' : 'none';
   document.querySelectorAll('nav li').forEach(li=>{
     li.classList.toggle('active', li.id === ('tab'+tab.charAt(0).toUpperCase()+tab.slice(1)+'Btn'));
   });
+  if (tab === 'settings') renderDeadlineStatus();
 }
 
 // -------- Mode indicator --------
@@ -261,6 +340,7 @@ async function loadData(){
   if (!db) return;
   firebaseInit.watchOrders((orders) => { ordersState = orders; renderOrders(); renderKitchen(); });
   firebaseInit.watchMenu((list) => { menuState = list; renderMenu(); });
+  firebaseInit.watchDeadline((d) => { orderDeadline = d; renderDeadlineStatus(); });
 }
 
 function renderOrders(){
@@ -330,37 +410,6 @@ function renderKitchen(){
   });
   if (!rows.length){ body.innerHTML='<tr><td colspan="3" style="text-align:center;color:var(--muted);">No paid orders yet.</td></tr>'; }
   else { body.innerHTML = rows.join(''); }
-}
-
-// -------- Login --------
-async function doLogin(){
-  const email = document.getElementById('email').value.trim();
-  const pwd = document.getElementById('password').value.trim();
-  const msgEl = document.getElementById('loginMsg');
-  if (!email || !pwd) { msgEl.textContent='Enter email and password.'; return; }
-  msgEl.textContent = '';
-  try {
-    await firebaseInit.signIn(email, pwd);
-    msgEl.textContent = 'Logged in!';
-    initApp();
-  } catch(err){ msgEl.textContent = 'Login failed: ' + err.message; }
-}
-
-// -------- Tabs --------
-function showTab(tab){
-  document.getElementById('tabOrders').style.display = tab==='orders' ? 'block' : 'none';
-  document.getElementById('tabMenu').style.display = tab==='menu' ? 'block' : 'none';
-  document.getElementById('tabKitchen').style.display = tab==='kitchen' ? 'block' : 'none';
-  document.querySelectorAll('nav li').forEach(li=>{
-    li.classList.toggle('active', li.id === ('tab'+tab.charAt(0).toUpperCase()+tab.slice(1)+'Btn'));
-  });
-}
-
-// -------- Mode indicator --------
-function modeIndicate(){
-  const el = document.getElementById('modeInd');
-  if (window.FIREBASE_ENABLED) { el.className='mode-indicator live'; el.textContent='Live mode'; }
-  else { el.className='mode-indicator demo'; el.textContent='Demo mode'; }
 }
 
 // -------- Menu --------
@@ -530,11 +579,76 @@ document.getElementById('bulkUnavailableBtn').addEventListener('click', async ()
   }
 });
 
+// -------- Settings (order deadline) --------
+function presetOffsetDays(days, hour, minute){
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  d.setHours(hour, minute, 0, 0);
+  return d.toISOString();
+}
+function nextWeekday(targetDay, hour, minute){
+  const d = new Date();
+  d.setHours(hour, minute, 0, 0);
+  let days = (targetDay - d.getDay() + 7) % 7; // 0=Sun … 3=Wed
+  if (days === 0 && d <= new Date()) days = 7; // today already passed this time → next week
+  d.setDate(d.getDate() + days);
+  return d.toISOString();
+}
+
+document.getElementById('btnSaveDeadline').addEventListener('click', async () => {
+  const v = document.getElementById('orderDeadlineInput').value;
+  const msgEl = document.getElementById('menuSaveMsg');
+  msgEl.style.display = 'block';
+  try {
+    if (!v) {
+      await firebaseInit.setDeadline(null);
+      msgEl.style.color = 'var(--primary-dark)';
+      msgEl.textContent = '✅ Deadline cleared — ordering always open.';
+    } else {
+      const d = new Date(v);
+      await firebaseInit.setDeadline(d.toISOString());
+      msgEl.style.color = 'var(--primary-dark)';
+      msgEl.textContent = '✅ Deadline saved: ' + d.toLocaleString('en-SG', { weekday:'short', day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' });
+    }
+    setTimeout(()=>{ msgEl.style.display='none'; }, 3000);
+  } catch(err){
+    msgEl.style.color = 'var(--status-cancelled)';
+    msgEl.textContent = '❌ Failed to save deadline: ' + err.message;
+  }
+});
+
+document.getElementById('btnClearDeadline').addEventListener('click', async () => {
+  document.getElementById('orderDeadlineInput').value = '';
+  await firebaseInit.setDeadline(null);
+  const msgEl = document.getElementById('menuSaveMsg');
+  msgEl.style.display = 'block'; msgEl.style.color = 'var(--primary-dark)';
+  msgEl.textContent = '✅ Deadline cleared.';
+  setTimeout(()=>{ msgEl.style.display='none'; }, 3000);
+});
+
+document.querySelectorAll('.preset').forEach(btn=>{
+  btn.addEventListener('click', async ()=>{
+    const preset = btn.dataset.preset;
+    let iso = null;
+    if (preset === 'wed3') iso = nextWeekday(3, 15, 0);
+    else if (preset === 'wed5') iso = nextWeekday(3, 17, 0);
+    else if (preset === 'tomorrow') iso = presetOffsetDays(1, 12, 0);
+    else if (preset === 'none') iso = null;
+    const input = document.getElementById('orderDeadlineInput');
+    input.value = iso ? iso.slice(0,16) : '';
+    const msgEl = document.getElementById('menuSaveMsg');
+    msgEl.style.display = 'block'; msgEl.style.color = 'var(--primary-dark)';
+    msgEl.textContent = iso ? '⚡ Preset applied: ' + new Date(iso).toLocaleString('en-SG', { weekday:'short', day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' }) : '⚡ Deadline cleared.';
+    setTimeout(()=>{ msgEl.style.display='none'; }, 3000);
+  });
+});
+
 // -------- Event listeners --------
 document.getElementById('loginBtn').addEventListener('click', doLogin);
 document.getElementById('tabOrdersBtn').addEventListener('click', ()=>showTab('orders'));
 document.getElementById('tabMenuBtn').addEventListener('click', ()=>showTab('menu'));
 document.getElementById('tabKitchenBtn').addEventListener('click', ()=>showTab('kitchen'));
+document.getElementById('tabSettingsBtn').addEventListener('click', ()=>showTab('settings'));
 document.getElementById('addMenuItemBtn').addEventListener('click', addMenuItem);
 
 initApp();

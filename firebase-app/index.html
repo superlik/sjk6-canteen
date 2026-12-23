@@ -68,7 +68,7 @@
   <section class="hero">
     <div class="inner">
       <h2>Weekly Meal Pre-order</h2>
-      <p style="color:var(--muted);">Deadline: Every Wednesday 3pm &bull; Collection every Friday</p>
+      <p style="color:var(--muted);">Deadline: <strong id="deadlineText">—</strong> &bull; Collection every Friday</p>
     </div>
   </section>
 
@@ -159,6 +159,15 @@
   }
 
   async function submitOrder(){
+    // Block if ordering deadline has passed
+    if (window.__ORDER_DEADLINE) {
+      const deadline = new Date(window.__ORDER_DEADLINE);
+      const now = new Date();
+      if (now >= deadline) {
+        alert('⏰ Ordering is closed. Deadline was ' + deadline.toLocaleString('en-SG', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }));
+        return;
+      }
+    }
     const parentName = document.getElementById('parentName').value.trim();
     const studentName = document.getElementById('studentName').value.trim();
     const studentClass = document.getElementById('studentClass').value.trim();
@@ -207,6 +216,29 @@
     el.style.color = ok ? 'var(--primary)' : '#c62828';
   }
 
+  // ---- Deadline UI ----
+  function updateDeadlineUI(){
+    const d = window.__ORDER_DEADLINE;
+    const el = document.getElementById('deadlineText');
+    const now = new Date();
+    if (!d){
+      if (el) el.textContent = '— (not set)';
+      const noticeEl = document.getElementById('notice');
+      if (noticeEl && noticeEl.innerHTML.indexOf('Ordering is closed') !== -1) noticeEl.style.display = 'none';
+      return;
+    }
+    const dl = new Date(d);
+    const closed = now >= dl;
+    if (el) el.innerHTML = dl.toLocaleString('en-SG', { weekday:'short', day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' }) + (closed ? ' <em style="color:#c62828;">— CLOSED</em>' : '');
+    const notice = document.getElementById('notice');
+    if (closed && notice){
+      notice.style.display = 'block';
+      notice.style.background = '#ffebee';
+      notice.style.color = '#c62828';
+      notice.innerHTML = '<strong>⏰ Ordering is closed.</strong> The order deadline (' + dl.toLocaleString('en-SG', { weekday:'short', day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' }) + ') has passed.';
+    }
+  }
+
   // ---- Init ----
   (async function init(){
     const configured = window.FIREBASE_ENABLED && window.FIREBASE_CONFIG && window.FIREBASE_CONFIG.apiKey;
@@ -230,6 +262,11 @@
         renderMenu(list);
       }
       updateCart();
+    });
+    // Watch order deadline (blocks submissions after deadline)
+    fb.watchDeadline((d) => {
+      window.__ORDER_DEADLINE = d;
+      updateDeadlineUI();
     });
   })();
 </script>

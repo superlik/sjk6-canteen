@@ -69,6 +69,20 @@ export async function seedMenu(items) {
   await batch.commit();
 }
 
+// ---- Settings (order deadline) ----
+const settingsDoc = doc(db, "config", "orderDeadline");
+
+export function watchDeadline(cb) {
+  return onSnapshot(settingsDoc, (snap) => {
+    const data = snap.exists() ? snap.data() : null;
+    cb(data ? data.deadline : null);
+  });
+}
+
+export async function setDeadline(value) {
+  await setDoc(settingsDoc, { deadline: value });
+}
+
 // ---- Orders ----
 export function watchOrders(cb) {
   const q = query(ordersCol, orderBy("createdAt", "desc"));
