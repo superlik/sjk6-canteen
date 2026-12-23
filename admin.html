@@ -4,396 +4,1176 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>SJK6 CANTEEN — Admin</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#e27d3f">
   <style>
-    :root {
-      --primary: #e27d3f;
-      --primary-dark: #bf6126;
-      --bg: #fafafa;
-      --text: #212121;
-      --muted: #666666;
-      --card: #ffffff;
-      --border: #e0e0e0;
-      --status-ok: #2e7d32;
-      --status-warn: #f57c00;
-      --status-bad: #c62828;
-    }
-
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-
-    body {
-      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", sans-serif;
-      background: var(--bg);
-      color: var(--text);
-    }
-
-    header { background: var(--primary); color: #fff; padding: 1rem 2rem; }
-    header h1 { font-size: 1.3rem; font-weight: 700; }
-    header small { font-size: 0.85rem; opacity: 0.9; }
-
-    nav { background: var(--card); border-bottom: 1px solid var(--border); }
-    nav ul { display:flex; list-style:none; gap:0; }
-    nav li { flex:1; text-align:center; padding: 0.85rem; border-bottom: 2px solid transparent; cursor:pointer; font-weight:500; color:var(--muted); }
+    :root { --primary:#e27d3f; --primary-dark:#bf6126; --bg:#fafafa; --text:#212121; --muted:#666; --card:#fff; --border:#e0e0e0; --pending:#f57c00; --confirmed:#1565c0; --collected:#2e7d32; --cancelled:#c62828; --ok:#2e7d32; --err:#c62828; --info:#1565c0; }
+    * { box-sizing:border-box; margin:0; padding:0; }
+    body { font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif; background:var(--bg); color:var(--text); line-height:1.5; }
+    header { background:var(--primary); color:#fff; padding:.7rem 1rem; display:flex; justify-content:space-between; align-items:center; gap:.5rem; }
+    header h1 { font-size:1.05rem; }
+    header .who { font-size:.68rem; opacity:.9; }
+    nav { background:var(--card); border-bottom:1px solid var(--border); position:sticky; top:0; z-index:20; }
+    nav ul { display:flex; list-style:none; padding:.35rem; overflow-x:auto; }
+    nav li { flex:1; text-align:center; padding:.45rem .2rem; cursor:pointer; font-weight:500; color:var(--muted); border-bottom:2px solid transparent; white-space:nowrap; font-size:.8rem; }
     nav li.active { color:var(--primary); border-bottom-color:var(--primary); }
-    nav li:hover { background:#f5f5f5; }
+    main { max-width:1100px; margin:1.1rem auto; padding:0 1rem 3rem; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:1.15rem; margin-bottom:1.1rem; }
+    .card h2 { font-size:1.05rem; color:var(--primary); margin-bottom:.7rem; }
+    .card h3 { font-size:.9rem; margin:1.2rem 0 .4rem; }
+    .login { max-width:360px; margin:3rem auto; }
+    .login h2 { text-align:center; }
+    .login label { display:block; margin-bottom:.3rem; font-weight:500; font-size:.86rem; }
+    .login input { width:100%; padding:.6rem; border:1px solid var(--border); border-radius:6px; margin-bottom:.7rem; font-size:1rem; }
+    .login button { width:100%; padding:.7rem; background:var(--primary); color:#fff; border:none; border-radius:6px; font-size:1rem; cursor:pointer; }
+    .small { font-size:.78rem; color:var(--muted); margin-top:.4rem; text-align:center; }
+    button { cursor:pointer; font-family:inherit; }
+    button:disabled { opacity:.5; cursor:not-allowed; }
+    .btn { padding:.38rem .7rem; background:var(--primary); color:#fff; border:none; border-radius:6px; font-size:.8rem; }
+    .btn:hover:not(:disabled) { background:var(--primary-dark); }
+    .btn.secondary { background:#666; }
+    .btn.danger { background:var(--err); }
+    .btn.ghost { background:#fff; border:1px solid var(--border); color:var(--text); }
+    .mode-indicator { position:fixed; bottom:1rem; right:1rem; padding:.3rem .65rem; border-radius:20px; font-size:.66rem; font-weight:600; z-index:100; background:#e8f5e9; color:var(--ok); }
 
-    main { max-width: 1000px; margin: 2rem auto; padding: 0 1.5rem; }
-
-    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 1.5rem; margin-bottom: 2rem; }
-
-    .card h2 { font-size: 1.2rem; margin-bottom: 1rem; padding-bottom: 0.5rem; border-bottom: 2px solid var(--border); color: var(--primary); }
-
-    /* ---- Login ---- */
-    .login-box { max-width: 360px; margin: 6rem auto; padding: 2rem; background: var(--card); border-radius:12px; border:1px solid var(--border); box-shadow: 0 4px 12px rgba(0,0,0,0.06); }
-    .login-box h2 { text-align:center; margin-bottom: 1.5rem; color: var(--primary); }
-    .login-box label { display:block; margin-bottom: 0.4rem; font-weight:500; }
-    .login-box input { width:100%; padding:0.6rem; border:1px solid var(--border); border-radius:6px; font-size:1rem; margin-bottom:1rem; }
-    .login-box button { width:100%; padding:0.7rem; background: var(--primary); color:#fff; border:none; border-radius:6px; font-size:1rem; font-weight:600; cursor:pointer;}
-    .login-box button:hover { background: var(--primary-dark); }
-    .login-box .small { font-size:0.8rem; color:var(--muted); margin-top:0.5rem; text-align:center; }
-
-    /* ---- Status badge ---- */
-    .badge { display:inline-block; padding:0.15rem 0.6rem; border-radius:12px; font-size:0.75rem; font-weight:600; }
-    .badge.pending { background:#fff3e0; color:#f57c00; }
-    .badge.confirmed { background:#e3f2fd; color:#1565c0; }
-    .badge.collected { background:#e8f5e9; color:#2e7d32; }
-    .badge.cancelled { background:#ffebee; color:#c62828; }
-
-    /* ---- Orders table ---- */
-    table { width:100%; border-collapse: collapse; }
-    th, td { padding: 0.75rem 0.5rem; border-bottom:1px solid #eee; text-align:left; font-size:0.9rem; }
-    th { background:#fafafa; color:var(--muted); font-weight:600; text-transform:uppercase; font-size:0.75rem; letter-spacing:0.04em; }
+    table { width:100%; border-collapse:collapse; font-size:.78rem; }
+    th, td { padding:.42rem .38rem; border-bottom:1px solid #eee; text-align:left; vertical-align:top; }
+    th { background:#fafafa; color:var(--muted); font-weight:600; text-transform:uppercase; font-size:.6rem; letter-spacing:.04em; }
     tr:hover { background:#fafafa; }
+    select, input[type=text], input[type=number], input[type=date], input[type=time], textarea {
+      padding:.38rem .48rem; border:1px solid var(--border); border-radius:6px; font-size:.82rem; background:#fff; font-family:inherit;
+    }
+    select:focus, input:focus, textarea:focus { outline:none; border-color:var(--primary); box-shadow:0 0 0 2px rgba(226,125,63,.16); }
+    input.invalid { border-color:var(--err); }
 
-    /* ---- Menu editor ---- */
-    .menu-row { display:flex; gap:0.75rem; align-items:center; padding:0.75rem 0; border-bottom:1px solid #eee; }
-    .menu-row img { width:48px; height:48px; object-fit:cover; border-radius:6px; }
-    .menu-row .flex { flex:1; display:flex; align-items:center; gap:0.75rem; }
-    .menu-row .name { font-weight:500; min-width:140px; }
-    .menu-row .price { color:var(--primary); font-weight:600; min-width:70px; text-align:right; }
-    .menu-row .available { font-size:0.85rem; color:var(--muted); white-space:nowrap; }
-    .menu-row input, .menu-row select { padding:0.4rem; border:1px solid var(--border); border-radius:4px; font-size:0.9rem; width:140px; }
+    .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:.55rem; margin-bottom:.9rem; }
+    .stat { background:#fafafa; border:1px solid var(--border); border-radius:9px; padding:.55rem .7rem; }
+    .stat .label { font-size:.6rem; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); font-weight:600; }
+    .stat .value { font-size:1.1rem; font-weight:700; }
+    .stat.warn .value { color:var(--err); }
+    .stat.good .value { color:var(--ok); }
+    .toolbar { display:flex; gap:.35rem; flex-wrap:wrap; align-items:center; margin-bottom:.7rem; }
+    .hint { font-size:.76rem; color:var(--muted); }
 
-    .add-form { margin-top:1.5rem; }
-    .add-form .row { display:flex; gap:0.75rem; margin-bottom:0.75rem; }
-    .add-form input, .add-form textarea { width:100%; padding:0.5rem; border:1px solid var(--border); border-radius:6px; font-size:0.9rem; }
-    .add-form textarea { width:100%; min-height:60px; }
+    .daybar { display:flex; gap:.3rem; flex-wrap:wrap; margin-bottom:.9rem; }
+    .daybtn { padding:.35rem .65rem; border:1px solid var(--border); background:#fff; border-radius:999px; font-size:.76rem; font-weight:600; color:var(--muted); }
+    .daybtn.active { background:var(--primary); border-color:var(--primary); color:#fff; }
+    .daybtn .n { font-weight:400; opacity:.8; }
 
-    /* ---- Mode indicator ---- */
-    .mode-indicator { padding:0.5rem 1rem; border-radius:20px; font-size:0.85rem; margin-bottom:1rem; }
-    .mode-indicator.demo { background:#e3f2fd; color:#1565c0; }
-    .mode-indicator.live { background:#fff3e0; color:#f57c00; }
+    .menu-row { display:grid; grid-template-columns:52px 1fr; gap:.7rem; align-items:start; padding:.65rem 0; border-bottom:1px solid #eee; }
+    .menu-row img { width:52px; height:52px; object-fit:cover; border-radius:6px; background:#eee; }
+    .fields { display:grid; gap:.35rem; }
+    .field-row { display:grid; grid-template-columns:1fr 1fr; gap:.35rem; }
+    .field-row.single { grid-template-columns:1fr; }
+    .field-row label { display:flex; flex-direction:column; gap:.12rem; font-size:.68rem; font-weight:500; color:var(--muted); }
+    .menu-row input { width:100%; }
+    .daysrow { display:flex; gap:.3rem; flex-wrap:wrap; align-items:center; }
+    .daybox { display:flex; align-items:center; gap:.18rem; font-size:.7rem; border:1px solid var(--border); border-radius:6px; padding:.15rem .35rem; cursor:pointer; background:#fff; }
+    .daybox input { width:auto; }
+    .daybox.on { border-color:var(--primary); background:#fff8f2; }
+    .expiry { font-size:.68rem; color:var(--muted); }
+    .expiry.expired { color:var(--err); font-weight:600; }
+    .expiry.soon { color:var(--pending); font-weight:600; }
 
-    .saved { color: var(--primary-dark); font-weight:600; margin-top:0.5rem; font-size:0.9rem;}
-    .error-msg { color: var(--status-bad); margin-top:0.5rem; font-size:0.9rem;}
+    .bulk-bar { display:flex; gap:.35rem; flex-wrap:wrap; margin-bottom:.9rem; padding:.55rem; background:#f5f5f5; border-radius:8px; border:1px solid var(--border); align-items:center; }
+    .add-form { margin-top:1rem; padding-top:1rem; border-top:1px solid var(--border); }
+    .add-form .row { display:grid; grid-template-columns:1fr 1fr; gap:.45rem; margin-bottom:.45rem; }
+    .add-form .row.single { grid-template-columns:1fr; }
+    .add-form label { display:flex; flex-direction:column; gap:.12rem; font-size:.68rem; font-weight:500; color:var(--muted); }
+    .add-form input, .add-form textarea { width:100%; }
+
+    .status { padding:.65rem .85rem; border-radius:8px; border:1px solid var(--border); margin-bottom:.9rem; font-size:.84rem; }
+    .status.open { background:#e8f5e9; border-color:#c8e6c9; color:#1b5e20; }
+    .status.closed { background:#ffebee; border-color:#ef9a9a; color:#b71c1c; }
+    .settings .row { display:flex; gap:.45rem; align-items:center; flex-wrap:wrap; margin-bottom:.6rem; }
+
+    #toastContainer { position:fixed; bottom:1rem; left:1rem; right:1rem; z-index:1000; display:flex; flex-direction:column; gap:.45rem; pointer-events:none; }
+    .toast { padding:.65rem .85rem; border-radius:8px; background:#333; color:#fff; font-size:.83rem; display:flex; gap:.55rem; align-items:center; pointer-events:auto; box-shadow:0 4px 12px rgba(0,0,0,.18); }
+    .toast.success { background:var(--ok); } .toast.error { background:var(--err); } .toast.info { background:var(--info); }
+    .toast .msg { flex:1; }
+    .toast .close { background:transparent; border:none; color:#fff; font-size:1.05rem; cursor:pointer; opacity:.75; }
+    @media (min-width:640px) { #toastContainer { left:auto; right:1rem; width:360px; } }
+
+    @media (max-width:640px) {
+      main { padding:0 .7rem 2rem; margin:.8rem auto; }
+      .card { padding:.9rem; }
+      .field-row, .add-form .row { grid-template-columns:1fr; }
+      nav li { font-size:.72rem; }
+    }
+
+    .print-only { display:none; }
+    @media print {
+      header, nav, .mode-indicator, .toolbar, .bulk-bar, .add-form, button, a, #toastContainer, .daybar { display:none !important; }
+      body { background:#fff !important; color:#000 !important; }
+      main { margin:0; padding:0; max-width:none; }
+      .card { border:none !important; padding:0 !important; }
+      #tabKitchen { display:block !important; }
+      .card:not(#tabKitchen) { display:none !important; }
+      .print-only { display:block !important; }
+      table, th, td { border:1px solid #000 !important; font-size:10.5pt !important; }
+      tr { break-inside:avoid; }
+    }
   </style>
 </head>
 <body>
 
-<header>
-  <h1>SJK6 CANTEEN</h1>
-  <small>Admin — Orders & Menu</small>
-</header>
+<div id="toastContainer" aria-live="polite"></div>
 
-<!-- Login screen -->
+<!-- LOGIN -->
 <div id="loginScreen">
-  <div class="login-box">
+  <div class="card login">
     <h2>Admin Login</h2>
-    <label for="adminKey">Admin Key</label>
-    <input type="password" id="adminKey" placeholder="Enter admin key">
-    <div class="small">Demo mode key: <code>admin</code></div>
-    <button onclick="doLogin()">Open Admin</button>
-    <div id="loginMsg" style="color:var(--status-bad); margin-top:0.5rem; text-align:center;"></div>
+    <label for="email">Email</label>
+    <input type="email" id="email" placeholder="admin@example.com" autocomplete="email">
+    <label for="password">Password</label>
+    <input type="password" id="password" placeholder="••••••••" autocomplete="current-password">
+    <button type="button" id="loginBtn">Login</button>
+    <div id="loginMsg" class="small"></div>
   </div>
 </div>
 
-<!-- App screen (hidden until logged in) -->
+<!-- NOT AUTHORIZED -->
+<div id="unauthorizedScreen" style="display:none;">
+  <div class="card login" style="max-width:520px;">
+    <h2 style="color:var(--err);text-align:center;">Not Authorized</h2>
+    <p style="text-align:center;">Signed in as <strong id="unauthEmail"></strong> — not an admin account.</p>
+    <p style="text-align:center;margin-top:.6rem;">Your UID:</p>
+    <div style="display:flex;gap:.4rem;margin-top:.3rem;">
+      <input type="text" id="uidField" readonly style="flex:1;font-family:monospace;font-size:.72rem;text-align:center;">
+      <button type="button" class="btn" id="copyUidBtn">Copy</button>
+    </div>
+    <p class="hint" style="margin-top:.7rem;text-align:center;">Add your email to <code>ADMIN_EMAILS</code> in <code>firebase-config.js</code>, or create a Firestore doc <code>admins/&lt;uid&gt;</code>.</p>
+    <p id="unauthDebug" style="font-size:.7rem;color:var(--err);text-align:center;margin-top:.4rem;word-break:break-word;"></p>
+    <div style="display:flex;gap:.4rem;margin-top:.8rem;">
+      <button type="button" class="btn" id="recheckBtn" style="flex:1;">Re-check access</button>
+      <button type="button" class="btn secondary" id="signOutBtn2" style="flex:1;">Sign out</button>
+    </div>
+  </div>
+</div>
+
+<!-- APP -->
 <div id="appScreen" style="display:none;">
-  <div class="mode-indicator demo" id="modeInd"></div>
-  <nav>
+  <div class="mode-indicator" id="modeInd">● live</div>
+  <header>
+    <div><h1>SJK6 CANTEEN</h1><div class="who" id="whoAmI"></div></div>
+    <button type="button" class="btn ghost" id="logoutBtn">Sign out</button>
+  </header>
+
+  <nav role="tablist">
     <ul>
-      <li class="active" onclick="showTab('orders')">Orders</li>
-      <li onclick="showTab('menu')">Menu</li>
+      <li class="active" id="tabOrdersBtn" role="tab" aria-selected="true">Orders</li>
+      <li id="tabKitchenBtn" role="tab" aria-selected="false">Kitchen</li>
+      <li id="tabMenuBtn" role="tab" aria-selected="false">Menu</li>
+      <li id="tabStudentsBtn" role="tab" aria-selected="false">Students</li>
+      <li id="tabSettingsBtn" role="tab" aria-selected="false">Settings</li>
     </ul>
   </nav>
 
   <main>
-
-    <!-- Orders tab -->
+    <!-- ================= ORDERS ================= -->
     <section id="tabOrders" class="card" style="display:block;">
-      <h2>Orders</h2>
+      <div class="stats">
+        <div class="stat"><div class="label">Orders today</div><div class="value" id="statToday">0</div></div>
+        <div class="stat good"><div class="label">Paid total</div><div class="value" id="statPaid">$0.00</div></div>
+        <div class="stat warn"><div class="label">Unpaid</div><div class="value" id="statUnpaid">$0.00</div></div>
+        <div class="stat"><div class="label">Dishes to cook</div><div class="value" id="statItems">0</div></div>
+      </div>
+
+      <div class="daybar" id="orderDayBar"></div>
+
+      <div class="toolbar">
+        <select id="filterStatus" aria-label="Status filter">
+          <option value="">All statuses</option>
+          <option value="pending">Pending</option>
+          <option value="confirmed">Confirmed</option>
+          <option value="collected">Collected</option>
+          <option value="cancelled">Cancelled</option>
+        </select>
+        <select id="filterPayment" aria-label="Payment filter">
+          <option value="">All payments</option>
+          <option value="unpaid">Unpaid</option>
+          <option value="paid">Paid</option>
+          <option value="waived">Waived</option>
+        </select>
+        <input type="text" id="searchBox" placeholder="Search name / order #" style="flex:1;min-width:130px;">
+        <button type="button" class="btn ghost" id="exportCsvBtn">⬇️ CSV</button>
+      </div>
+
       <div style="overflow-x:auto;">
         <table>
           <thead><tr>
-            <th>Time</th><th>Order #</th><th>Parent</th><th>Student</th><th>Class</th><th>Items</th><th>Total</th><th>Status</th><th>Action</th>
+            <th>Time</th><th>Order</th><th>Parent</th><th>Student</th><th>Class</th><th>Items</th>
+            <th>Remarks</th><th>Total</th><th>Payment</th><th>Status</th><th></th>
           </tr></thead>
           <tbody id="ordersBody"></tbody>
         </table>
       </div>
-      <p id="ordersEmpty" style="color:var(--muted);">No orders yet.</p>
+      <p id="ordersEmpty" class="hint" style="text-align:center;padding:1rem;">No orders for this filter.</p>
     </section>
 
-    <!-- Menu tab -->
+    <!-- ================= KITCHEN ================= -->
+    <section id="tabKitchen" class="card" style="display:none;">
+      <div class="print-only" style="margin-bottom:.8rem;">
+        <h2 style="margin:0;">Kitchen Sheet — <span id="printDay"></span></h2>
+        <div style="font-size:.8rem;">SJK6 Canteen &bull; printed <span id="printStamp"></span></div>
+      </div>
+      <div class="toolbar">
+        <h2 style="margin:0;flex:1;">Kitchen</h2>
+        <button type="button" class="btn ghost" id="printKitchenBtn">🖨️ Print</button>
+      </div>
+      <div class="daybar" id="kitchenDayBar"></div>
+
+      <h3>Totals to cook</h3>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead><tr><th>Dish</th><th>Qty</th><th># Orders</th></tr></thead>
+          <tbody id="kitchenBody"></tbody>
+        </table>
+      </div>
+      <p id="kitchenEmpty" class="hint" style="text-align:center;margin:.7rem 0;">No paid orders for this day.</p>
+
+      <h3>Packing list (by class)</h3>
+      <div id="packingList"></div>
+    </section>
+
+    <!-- ================= MENU ================= -->
     <section id="tabMenu" class="card" style="display:none;">
-      <h2>Edit Menu</h2>
+      <h2>Menu by day</h2>
+      <p class="hint">Tick which school days each dish is served. Dishes with no days ticked appear every day.</p>
+
+      <div class="bulk-bar" style="margin-top:.7rem;">
+        <span class="hint">Bulk:</span>
+        <button type="button" class="btn ghost" id="selectAllBtn">Select all</button>
+        <select id="bulkExpirySelect" aria-label="Expiry">
+          <option value="">Expiry…</option>
+          <option value="none">No expiry</option>
+          <option value="week">1 week</option>
+          <option value="custom">Custom date…</option>
+        </select>
+        <input type="date" id="bulkExpiryCustom" style="display:none;">
+        <button type="button" class="btn" id="bulkSetExpiryBtn">Apply expiry</button>
+        <button type="button" class="btn secondary" id="bulkAvailableBtn">Set available</button>
+        <button type="button" class="btn danger" id="bulkUnavailableBtn">Set unavailable</button>
+        <span class="hint" id="bulkCount">0 selected</span>
+      </div>
+
       <div id="menuList"></div>
+      <p id="menuEmpty" class="hint" style="display:none;text-align:center;padding:1rem;">No dishes yet — add one below or seed the default menu.</p>
+      <div style="margin-top:.7rem;">
+        <button type="button" class="btn" id="seedMenuBtn">Seed default menu</button>
+      </div>
+
+      <div class="add-form">
+        <h3 style="margin-top:0;">Add a dish</h3>
+        <div class="row">
+          <label>Name<input type="text" id="newName" placeholder="Chicken Rice"></label>
+          <label>Price<input type="number" id="newPrice" placeholder="4.50" step="0.01" min="0"></label>
+        </div>
+        <div class="row single"><label>Description<textarea id="newDesc" rows="2" placeholder="With soup & chilli"></textarea></label></div>
+        <div class="row single">
+          <label>Served on</label>
+          <div class="daysrow" id="newDays"></div>
+        </div>
+        <button type="button" class="btn" id="addMenuItemBtn" style="width:100%;">Add dish</button>
+      </div>
+    </section>
+
+    <!-- ================= STUDENTS ================= -->
+    <section id="tabStudents" class="card" style="display:none;">
+      <h2>Students</h2>
+      <p class="hint">Optional roster — powers autocomplete on the parent page.</p>
+      <div class="toolbar" style="margin-top:.6rem;">
+        <input type="file" id="csvFile" accept=".csv,text/csv" style="display:none;">
+        <button type="button" class="btn" id="importCsvBtn">⬆️ Import CSV</button>
+        <button type="button" class="btn ghost" id="csvTemplateBtn">Template</button>
+        <input type="text" id="studentSearch" placeholder="Search…" style="flex:1;min-width:110px;">
+        <span class="hint" id="studentCount"></span>
+      </div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead><tr><th>Name</th><th>Class</th><th></th></tr></thead>
+          <tbody id="studentsBody"></tbody>
+        </table>
+      </div>
+      <p id="studentsEmpty" class="hint" style="text-align:center;padding:1rem;">No students yet. CSV columns: <code>name,class</code>.</p>
+
       <div class="add-form">
         <div class="row">
-          <input type="text" id="newName" placeholder="Item name">
+          <label>Name<input type="text" id="stuName" placeholder="Student name"></label>
+          <label>Class<input type="text" id="stuClass" placeholder="Form 1 - A"></label>
         </div>
-        <div class="row">
-          <textarea id="newDesc" placeholder="Description"></textarea>
-        </div>
-        <div class="row">
-          <input type="number" id="newPrice" placeholder="Price" step="0.01" min="0">
-          <label style="align-self:center;">Available</label>
-          <input type="checkbox" id="newAvailable" checked style="width:auto;">
-          <button type="button" onclick="addMenuItem()" style="width:100px;padding:0.5rem;background:var(--primary);color:#fff;border:none;border-radius:6px;cursor:pointer;">Add</button>
-        </div>
+        <button type="button" class="btn" id="addStudentBtn" style="width:100%;">Add student</button>
       </div>
-      <button id="saveMenuBtn" style="margin-top:1rem;padding:0.7rem;background:var(--primary-dark);color:#fff;border:none;border-radius:6px;font-weight:600;cursor:pointer;">Save Menu</button>
-      <div id="menuSaveMsg" style="margin-top:0.5rem;"></div>
     </section>
 
+    <!-- ================= SETTINGS ================= -->
+    <section id="tabSettings" class="card settings" style="display:none;">
+      <h2>Ordering cutoff</h2>
+      <div id="cutoffStatus" class="status open"><strong id="cutoffStatusText">Loading…</strong></div>
+
+      <p class="hint">Orders for a school day close automatically at this time.</p>
+      <div class="row" style="margin-top:.6rem;">
+        <label>Close at</label>
+        <input type="time" id="cutoffTime" value="09:00">
+        <label>days before the serving day</label>
+        <select id="daysBefore">
+          <option value="0">Same day</option>
+          <option value="1">1 day before</option>
+          <option value="2">2 days before</option>
+        </select>
+      </div>
+      <div class="row">
+        <label style="display:flex;align-items:center;gap:.4rem;font-size:.85rem;">
+          <input type="checkbox" id="orderingPaused" style="width:auto;"> Pause all ordering
+        </label>
+        <button type="button" class="btn" id="btnSaveSchedule">Save</button>
+      </div>
+
+      <h3>Canteen WhatsApp</h3>
+      <p class="hint">Number parents use for confirmations. Include country code, digits only (e.g. 601133272001).</p>
+      <div class="row" style="margin-top:.4rem;">
+        <input type="tel" id="canteenWhatsApp" placeholder="601133272001" style="max-width:200px;">
+      </div>
+
+      <h3>Holidays / no-canteen days</h3>
+      <p class="hint">Add dates when there is no canteen (public holidays, school events).</p>
+      <div class="row" style="margin-top:.5rem;">
+        <input type="date" id="closedDate">
+        <button type="button" class="btn" id="btnAddClosed">Add</button>
+      </div>
+      <div id="closedList" style="display:flex;gap:.3rem;flex-wrap:wrap;"></div>
+    </section>
   </main>
 </div>
 
-<script src="config.js"></script>
+<script src="firebase-config.js"></script>
+<script src="schedule-util.js"></script>
 <script src="menu-data.js"></script>
-<script>
-// ---------------------------------------------------
-// Admin app
-// ---------------------------------------------------
-let menuState = []; // array of {id,name,price,desc,img,available}
-let ordersState = []; // orders
+<script type="module">
+import * as fb from './firebase-init.js';
+import { getDoc, doc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-// Demo key default
-const DEMO_ADMIN_KEY = 'admin';
+const SU = window.ScheduleUtil;
+const $ = (id) => document.getElementById(id);
 
-function modeIndicator() {
-  const el = document.getElementById('modeInd');
-  if (CONFIG.DEMO_MODE || !CONFIG.API_URL) {
-    el.className = 'mode-indicator demo';
-    el.textContent = 'Demo mode — data stored locally';
-  } else {
-    el.className = 'mode-indicator live';
-    el.textContent = 'Live mode — connected to backend';
+/* ---------------- state ---------------- */
+let db = null, currentUser = null;
+let ordersState = [], menuState = [], studentsState = [];
+let schedule = { cutoffTime: '09:00', daysBefore: 0, closedDates: [], orderingPaused: false };
+let days = [];
+let orderDayFilter = null;      // 'all' | dateKey
+let kitchenDayKey = null;
+let wired = false, unsubAuth = null, unsubs = [];
+let isEditingMenu = false, menuDirty = false;
+
+/* ---------------- helpers ---------------- */
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+const money = (n) => '$' + (Number(n) || 0).toFixed(2);
+const dayLabel = (o) => o.serveDate ? SU.fmtDate(new Date(o.serveDate + 'T12:00:00')) : (o.day || '—');
+const dayKeyOf = (o) => o.serveDate || o.day || '';
+const fmtStamp = (o) => {
+  const d = o.timestamp ? new Date(o.timestamp) : (o.createdAt && o.createdAt.toDate ? o.createdAt.toDate() : null);
+  return d && !isNaN(d.getTime())
+    ? d.toLocaleString('en-SG', { day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit' })
+    : '—';
+};
+
+function showToast(msg, type = 'info') {
+  const c = $('toastContainer');
+  const t = document.createElement('div');
+  t.className = 'toast ' + type;
+  t.innerHTML = '<span class="msg"></span><button class="close" aria-label="Dismiss">&times;</button>';
+  t.querySelector('.msg').textContent = msg;
+  t.querySelector('.close').onclick = () => t.remove();
+  c.appendChild(t);
+  setTimeout(() => t.remove(), 5000);
+}
+
+/* ---------------- auth ---------------- */
+async function isAdminUser(user) {
+  if (!user) return false;
+  const details = [];
+  const allowed = (window.ADMIN_EMAILS || []).map(s => String(s).toLowerCase().trim());
+  const email = String(user.email || '').toLowerCase().trim();
+  if (email && allowed.includes(email)) { window.__ADMIN_CHECK = 'email allowlist'; return true; }
+  details.push('email not allowlisted');
+  try {
+    const tok = await user.getIdTokenResult(true);
+    if (tok.claims && tok.claims.admin === true) { window.__ADMIN_CHECK = 'custom claim'; return true; }
+    details.push('no admin claim');
+  } catch (e) { details.push('claims: ' + (e.code || e.message)); }
+  try {
+    const snap = await getDoc(doc(db, 'admins', user.uid));
+    if (snap.exists()) { window.__ADMIN_CHECK = 'admins/{uid}'; return true; }
+    details.push('admins/' + user.uid + ' not found');
+  } catch (e) { details.push('admins: ' + (e.code || e.message)); }
+  window.__ADMIN_CHECK = details.join(' • ');
+  return false;
+}
+
+async function doLogin() {
+  const btn = $('loginBtn');
+  const email = $('email').value.trim();
+  const pwd = $('password').value.trim();
+  if (!email || !pwd) { showToast('Enter email and password', 'error'); return; }
+  btn.disabled = true; btn.textContent = 'Signing in…';
+  try { await fb.signIn(email, pwd); await initApp(); }
+  catch (err) { showToast('Login failed: ' + err.message, 'error'); }
+  finally { btn.disabled = false; btn.textContent = 'Login'; }
+}
+
+async function doLogout() {
+  unsubs.forEach(fn => { try { fn && fn(); } catch (e) {} });
+  unsubs = [];
+  wired = false;
+  isEditingMenu = false;
+  menuDirty = false;
+  try { await fb.signOutUser(); } catch (e) {}
+  currentUser = null;
+  $('appScreen').style.display = 'none';
+  $('unauthorizedScreen').style.display = 'none';
+  $('loginScreen').style.display = 'block';
+  $('password').value = '';
+}
+
+async function initApp() {
+  if (!(window.FIREBASE_ENABLED && window.FIREBASE_CONFIG && window.FIREBASE_CONFIG.apiKey)) {
+    $('loginMsg').textContent = 'Firebase not configured — see firebase-config.js';
+    return;
   }
+  db = fb.db;
+  if (unsubAuth) { unsubAuth(); unsubAuth = null; }
+  const user = await new Promise(resolve => { unsubAuth = fb.onAuth(u => resolve(u)); });
+  currentUser = user;
+
+  if (!user) {
+    $('loginScreen').style.display = 'block';
+    $('appScreen').style.display = 'none';
+    $('unauthorizedScreen').style.display = 'none';
+    return;
+  }
+  if (!(await isAdminUser(user))) {
+    $('loginScreen').style.display = 'none';
+    $('appScreen').style.display = 'none';
+    $('unauthorizedScreen').style.display = 'block';
+    $('unauthEmail').textContent = user.email || '';
+    $('uidField').value = user.uid;
+    $('unauthDebug').textContent = window.__ADMIN_CHECK || '';
+    return;
+  }
+
+  $('loginScreen').style.display = 'none';
+  $('unauthorizedScreen').style.display = 'none';
+  $('appScreen').style.display = 'block';
+  $('whoAmI').textContent = user.email || '';
+
+  days = SU.schoolDays(new Date(), 2);
+  buildDayBars();
+  wireData();
 }
 
-// Login
-function doLogin() {
-  const key = document.getElementById('adminKey').value.trim();
-  const ok = CONFIG.DEMO_MODE || !CONFIG.API_URL ? key === DEMO_ADMIN_KEY : key === (CONFIG.ADMIN_KEY || 'sjk6admin');
-  if (!ok) { document.getElementById('loginMsg').textContent = 'Wrong key.'; return; }
-  document.getElementById('loginScreen').style.display = 'none';
-  document.getElementById('appScreen').style.display = 'block';
-  modeIndicator();
-  loadData();
+/* ---------------- data ---------------- */
+function wireData() {
+  if (wired) return;
+  wired = true;
+  unsubs.push(
+    fb.watchOrders(o => { ordersState = o; renderOrders(); renderKitchen(); }, e => showToast('Orders: ' + e.message, 'error')),
+    fb.watchMenu(m => {
+      menuState = m;
+      if (isEditingMenu) menuDirty = true; else { menuDirty = false; renderMenu(); }
+    }, e => showToast('Menu: ' + e.message, 'error')),
+    fb.watchStudents(s => { studentsState = s; renderStudents(); }, () => {}),
+    fb.watchSchedule(c => {
+      schedule = Object.assign({ cutoffTime:'09:00', daysBefore:0, closedDates:[], orderingPaused:false }, c || {});
+      renderScheduleUI(); renderOrders(); renderKitchen();
+    }, e => showToast('Schedule: ' + e.message, 'error'))
+  );
 }
 
-// Tab switching
+/* ---------------- tabs ---------------- */
+const TABS = ['orders','kitchen','menu','students','settings'];
 function showTab(tab) {
-  document.getElementById('tabOrders').style.display = tab === 'orders' ? 'block' : 'none';
-  document.getElementById('tabMenu').style.display = tab === 'menu' ? 'block' : 'none';
-  document.querySelectorAll('nav li').forEach(li => li.classList.toggle('active', li.textContent.trim() === (tab === 'orders' ? 'Orders' : 'Menu')));
+  TABS.forEach(t => {
+    const id = 'tab' + t.charAt(0).toUpperCase() + t.slice(1);
+    const sec = $(id), btn = $(id + 'Btn');
+    if (sec) sec.style.display = (t === tab) ? 'block' : 'none';
+    if (btn) { btn.classList.toggle('active', t === tab); btn.setAttribute('aria-selected', String(t === tab)); }
+  });
+  if (tab === 'kitchen') renderKitchen();
+  if (tab === 'settings') renderScheduleUI();
 }
 
-// JSONP helper
-function jsonp(url, callbackName) {
-  return new Promise((resolve, reject) => {
-    const script = document.createElement('script');
-    script.src = url + (url.includes('?') ? '&' : '?') + 'callback=' + callbackName;
-    script.onerror = () => reject(new Error('jsonp failed'));
-    document.head.appendChild(script);
-    window[callbackName] = (data) => {
-      document.head.removeChild(script);
-      resolve(data);
+/* ---------------- day bars ---------------- */
+function buildDayBars() {
+  const mk = (container, isKitchen) => {
+    container.innerHTML = '';
+    const allBtn = document.createElement('button');
+    allBtn.type = 'button';
+    allBtn.className = 'daybtn';
+    allBtn.textContent = 'All days';
+    allBtn.onclick = () => {
+      if (isKitchen) { kitchenDayKey = null; renderKitchen(); }
+      else { orderDayFilter = null; renderOrders(); }
+      buildDayBars();
     };
+    if (isKitchen ? !kitchenDayKey : !orderDayFilter) allBtn.classList.add('active');
+    container.appendChild(allBtn);
+
+    days.forEach(d => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'daybtn';
+      const active = isKitchen ? kitchenDayKey === d.dateKey : orderDayFilter === d.dateKey;
+      if (active) b.classList.add('active');
+      b.innerHTML = `${d.short} <span class="n">${d.date.getDate()}</span>`;
+      b.onclick = () => {
+        if (isKitchen) { kitchenDayKey = d.dateKey; renderKitchen(); }
+        else { orderDayFilter = d.dateKey; renderOrders(); }
+        buildDayBars();
+      };
+      container.appendChild(b);
+    });
+  };
+  mk($('orderDayBar'), false);
+  mk($('kitchenDayBar'), true);
+}
+
+/* ---------------- orders ---------------- */
+function filteredOrders() {
+  const st = $('filterStatus').value;
+  const pay = $('filterPayment').value;
+  const q = $('searchBox').value.trim().toLowerCase();
+
+  return ordersState.filter(o => {
+    if (orderDayFilter && dayKeyOf(o) !== orderDayFilter) return false;
+    if (st && (o.status || 'pending') !== st) return false;
+    if (pay && (o.paymentStatus || 'unpaid') !== pay) return false;
+    if (q) {
+      const hay = [o.orderNo, o.id, o.parentName, o.studentName, o.studentClass].join(' ').toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
   });
 }
 
-// Build live API URL
-function apiUrl(action, extraParams='') {
-  return CONFIG.API_URL + '?action=' + action + extraParams;
+function renderStats() {
+  const today = SU.ymd(new Date());
+  let todayCount = 0, paid = 0, unpaid = 0, items = 0;
+  ordersState.forEach(o => {
+    const ts = o.timestamp ? new Date(o.timestamp) : null;
+    if (ts && SU.ymd(ts) === today) todayCount++;
+    const st = (o.status || 'pending').toLowerCase();
+    const pay = (o.paymentStatus || 'unpaid').toLowerCase();
+    if (st === 'confirmed' || st === 'collected') {
+      paid += Number(o.total || 0);
+      (o.items || []).forEach(i => items += Number(i.qty || 0));
+    }
+    if (st !== 'cancelled' && pay === 'unpaid') unpaid += Number(o.total || 0);
+  });
+  $('statToday').textContent = todayCount;
+  $('statPaid').textContent = money(paid);
+  $('statUnpaid').textContent = money(unpaid);
+  $('statItems').textContent = items;
 }
 
-// Load data
-async function loadData() {
-  if (CONFIG.DEMO_MODE || !CONFIG.API_URL) {
-    // Demo mode
-    menuState = MENU_DATA.map(m => ({...m}));
-    ordersState = JSON.parse(localStorage.getItem('sjk6Orders') || '[]');
-    renderOrders();
-    renderMenu();
-    return;
-  }
-  // Live mode: JSONP menu
-  try {
-    await jsonp(apiUrl('menu'), 'cb_menu_load');
-  } catch(e) {
-    document.getElementById('menuList').innerHTML = '<div class="error-msg">Failed to load menu.</div>';
-  }
-  // JSONP orders
-  try {
-    await jsonp(apiUrl('orders', '&key=' + encodeURIComponent(CONFIG.ADMIN_KEY || 'sjk6admin')), 'cb_orders_load');
-  } catch(e) {
-    document.getElementById('ordersBody').innerHTML = '<tr><td colspan="9" style="color:var(--status-bad)">Failed to load orders.</td></tr>';
-  }
-}
-
-// Callbacks defined globally for JSONP
-window.cb_menu_load = (data) => {
-  menuState = data || [];
-  renderMenu();
-};
-window.cb_orders_load = (data) => {
-  ordersState = data || [];
-  renderOrders();
-};
-
-// Render orders table
 function renderOrders() {
-  const body = document.getElementById('ordersBody');
-  const empty = document.getElementById('ordersEmpty');
+  renderStats();
+  const body = $('ordersBody');
+  const list = filteredOrders();
   body.innerHTML = '';
-  const list = ordersState.slice().reverse();
-  if (!list.length) { body.innerHTML=''; empty.style.display='block'; return; }
-  empty.style.display='none';
+  $('ordersEmpty').style.display = list.length ? 'none' : 'block';
+
   list.forEach(o => {
-    const itemsStr = (o.items || []).map(i => `${i.name} × ${i.qty}`).join(', ');
+    const status = (o.status || 'pending').toLowerCase();
+    const pay = (o.paymentStatus || 'unpaid').toLowerCase();
+    const items = (o.items || []).map(i => `${i.name} ×${i.qty}`).join(', ');
     const tr = document.createElement('tr');
-    const statusCls = (o.status||'pending').toLowerCase();
     tr.innerHTML = `
-      <td>${o.timestamp ? o.timestamp.slice(0,16).replace('T',' ') : '--'}</td>
-      <td><strong>${o.id||'--'}</strong></td>
-      <td>${escapeHtml(o.parentName||'')}</td>
-      <td>${escapeHtml(o.studentName||'')}</td>
-      <td>${escapeHtml(o.studentClass||'')}</td>
-      <td style="max-width:240px; white-space:normal;">${escapeHtml(itemsStr)}</td>
-      <td>$${Number(o.total||0).toFixed(2)}</td>
-      <td><select class="status-select" data-id="${o.id}" value="${escapeHtml(o.status||'pending')}"><option value="pending">Pending</option><option value="confirmed">Confirmed</option><option value="collected">Collected</option><option value="cancelled">Cancelled</option></select></td>
-      <td><button class="save-status" data-id="${o.id}">Save</button></td>
-    `;
+      <td>${esc(fmtStamp(o))}<br><span class="hint">${esc(dayLabel(o))}</span></td>
+      <td><strong>${esc(o.orderNo || o.id || '')}</strong></td>
+      <td>${esc(o.parentName || '')}</td>
+      <td>${esc(o.studentName || '')}</td>
+      <td>${esc(o.studentClass || '')}</td>
+      <td style="max-width:200px;">${esc(items)}</td>
+      <td style="max-width:130px;${o.remarks ? 'color:var(--err);font-weight:600;' : 'color:var(--muted);'}">${esc(o.remarks || '—')}</td>
+      <td>${money(o.total)}</td>
+      <td>
+        <select class="pay-select" style="font-size:.7rem;padding:.15rem;">
+          <option value="unpaid" ${pay==='unpaid'?'selected':''}>Unpaid</option>
+          <option value="paid" ${pay==='paid'?'selected':''}>Paid</option>
+          <option value="waived" ${pay==='waived'?'selected':''}>Waived</option>
+        </select>
+      </td>
+      <td>
+        <select class="status-select" style="font-size:.7rem;padding:.15rem;">
+          <option value="pending" ${status==='pending'?'selected':''}>Pending</option>
+          <option value="confirmed" ${status==='confirmed'?'selected':''}>Confirmed</option>
+          <option value="collected" ${status==='collected'?'selected':''}>Collected</option>
+          <option value="cancelled" ${status==='cancelled'?'selected':''}>Cancelled</option>
+        </select>
+      </td>
+      <td><button class="btn save-order" data-id="${esc(o.id)}">💾</button></td>`;
     body.appendChild(tr);
   });
-  document.querySelectorAll('.save-status').forEach(btn => btn.onclick = () => {
-    const id = btn.dataset.id;
-    const sel = btn.previousElementSibling;
-    const status = sel.value;
-    // update state
-    const o = ordersState.find(x => x.id === id);
-    if (o) o.status = status;
-    saveOrders();
-    renderOrders();
-    document.getElementById('menuSaveMsg').innerHTML = '<span class="saved">Order #' + id + ' saved.</span>';
+
+  body.querySelectorAll('.save-order').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const row = btn.closest('tr');
+      const patch = {
+        status: row.querySelector('.status-select').value,
+        paymentStatus: row.querySelector('.pay-select').value,
+        statusBy: currentUser ? currentUser.email : 'admin',
+        statusAt: new Date().toISOString(),
+        paymentBy: currentUser ? currentUser.email : 'admin',
+        paymentAt: new Date().toISOString()
+      };
+      if (patch.paymentStatus === 'paid') patch.paidAt = new Date().toISOString();
+      btn.disabled = true; btn.textContent = '⏳';
+      try {
+        await fb.updateOrder(btn.dataset.id, patch);
+        const ord = ordersState.find(x => x.id === btn.dataset.id);
+        showToast(`Order ${ord?.orderNo || btn.dataset.id} → ${patch.status} / ${patch.paymentStatus}`, 'success');
+      } catch (e) { showToast('Save failed: ' + e.message, 'error'); }
+      finally { btn.disabled = false; btn.textContent = '💾'; }
+    });
   });
 }
 
-// Render menu editor
-function renderMenu() {
-  const container = document.getElementById('menuList');
+/* ---------------- kitchen ---------------- */
+function renderKitchen() {
+  const paidStatuses = ['confirmed','collected'];
+  const inScope = (o) => {
+    if (!paidStatuses.includes((o.status || '').toLowerCase())) return false;
+    if (kitchenDayKey && dayKeyOf(o) !== kitchenDayKey) return false;
+    return true;
+  };
+
+  const totals = {};
+  ordersState.filter(inScope).forEach(o => {
+    (o.items || []).forEach(i => {
+      const name = i.name || 'Unknown';
+      const key = i.id || ('name:' + name);
+      if (!totals[key]) totals[key] = { name, qty: 0, orders: 0 };
+      totals[key].qty += Number(i.qty || 0);
+      totals[key].orders += 1;
+    });
+  });
+
+  const keys = Object.keys(totals).sort((a,b) => (totals[a].name||'').localeCompare(totals[b].name||''));
+  $('kitchenBody').innerHTML = keys.map(k =>
+    `<tr><td>${esc(totals[k].name)}</td><td><strong>${totals[k].qty}</strong></td><td>${totals[k].orders}</td></tr>`
+  ).join('');
+  $('kitchenEmpty').style.display = keys.length ? 'none' : 'block';
+
+  // packing list by class
+  const byClass = {};
+  ordersState.filter(inScope).forEach(o => {
+    const cls = o.studentClass || 'No class';
+    const stu = o.studentName || '—';
+    byClass[cls] = byClass[cls] || {};
+    byClass[cls][stu] = byClass[cls][stu] || [];
+    (o.items || []).forEach(i => byClass[cls][stu].push(`${i.name} ×${i.qty}`));
+  });
+
+  const classes = Object.keys(byClass).sort();
+  $('packingList').innerHTML = classes.length ? classes.map(cls => `
+    <div style="margin-bottom:.8rem;break-inside:avoid;">
+      <strong style="display:block;border-bottom:1px solid var(--border);padding-bottom:.15rem;margin-bottom:.25rem;">${esc(cls)}</strong>
+      ${Object.keys(byClass[cls]).sort().map(s => `
+        <div style="font-size:.8rem;display:flex;gap:.5rem;">
+          <span style="min-width:130px;font-weight:500;">${esc(s)}</span>
+          <span style="color:var(--muted);">${esc(byClass[cls][s].join(', '))}</span>
+        </div>`).join('')}
+    </div>`).join('') : '<p class="hint">No paid orders yet.</p>';
+
+  const d = days.find(x => x.dateKey === kitchenDayKey);
+  $('printDay').textContent = d ? SU.fmtDate(d.date) : 'All days';
+  $('printStamp').textContent = new Date().toLocaleString('en-SG');
+}
+
+/* ---------------- menu ---------------- */
+function dayBoxes(container, selected, onChange) {
   container.innerHTML = '';
+  SU.DAYS.forEach(d => {
+    const label = document.createElement('label');
+    label.className = 'daybox' + (selected.includes(d.key) ? ' on' : '');
+    label.innerHTML = `<input type="checkbox" ${selected.includes(d.key) ? 'checked' : ''}> ${d.short}`;
+    label.querySelector('input').addEventListener('change', (e) => {
+      label.classList.toggle('on', e.target.checked);
+      const set = new Set(selected);
+      if (e.target.checked) set.add(d.key); else set.delete(d.key);
+      onChange(Array.from(set));
+    });
+    container.appendChild(label);
+  });
+}
+
+function renderMenu() {
+  const list = $('menuList');
+  const now = new Date();
+  list.innerHTML = '';
+  $('menuEmpty').style.display = menuState.length ? 'none' : 'block';
+
   menuState.forEach(item => {
+    const itemDays = Array.isArray(item.days) && item.days.length ? item.days : SU.DAYS.map(d => d.key);
+    let exp = { html: '—', cls: '' };
+    if (item.expiresAt) {
+      const d = new Date(item.expiresAt);
+      const diff = Math.ceil((d - now) / 864e5);
+      const str = d.toLocaleDateString('en-SG', { day:'numeric', month:'short' });
+      exp = diff < 0 ? { html: str + ' (expired)', cls: 'expired' }
+        : diff <= 2 ? { html: `${str} (${diff}d)`, cls: 'soon' } : { html: str, cls: '' };
+    }
+
     const row = document.createElement('div');
     row.className = 'menu-row';
+    row.dataset.id = item.id;
     row.innerHTML = `
-      <img src="${escapeHtml(item.img||'')}" alt="${escapeHtml(item.name)}">
-      <div class="flex">
-        <input type="text" class="inp-name" value="${escapeHtml(item.name)}" placeholder="Name">
-        <input type="number" class="inp-price" value="${item.price}" step="0.01" min="0" placeholder="Price">
-        <input type="text" class="inp-desc" value="${escapeHtml(item.desc)}" placeholder="Description">
-        <input type="text" class="inp-img" value="${escapeHtml(item.img||'')}" placeholder="Image URL" style="width:220px;">
-        <label class="inp-available" style="align-self:center; margin-left:auto;">Available <input type="checkbox" class="inp-available-cb" ${item.available?'checked':''} style="width:auto;margin-left:0.3rem;"></label>
-        <button class="del-btn" onclick="removeMenuItem('${escapeHtml(item.id)}')" style="background:transparent;border:none;color:var(--status-bad);cursor:pointer;">Delete</button>
-      </div>
-    `;
-    container.appendChild(row);
+      <img src="${esc(item.img || '')}" alt="" loading="lazy">
+      <div class="fields">
+        <div class="field-row">
+          <label style="flex-direction:row;align-items:center;gap:.3rem;">
+            <input type="checkbox" class="bulk-select" style="width:auto;"> <span style="font-size:.68rem;">Select</span>
+          </label>
+          <label>Name<input type="text" class="inp-name" value="${esc(item.name)}"></label>
+        </div>
+        <div class="field-row">
+          <label>Price<input type="number" class="inp-price" value="${Number(item.price)||0}" step="0.01" min="0"></label>
+          <label>Description<input type="text" class="inp-desc" value="${esc(item.desc || '')}"></label>
+        </div>
+        <div class="field-row single">
+          <label>Image URL<input type="text" class="inp-img" value="${esc(item.img || '')}"></label>
+        </div>
+        <div class="daysrow item-days" data-id="${esc(item.id)}"></div>
+        <div class="field-row" style="align-items:center;">
+          <label style="flex-direction:row;align-items:center;gap:.35rem;">
+            <input type="checkbox" class="inp-available-cb" style="width:auto;" ${item.available !== false ? 'checked' : ''}>
+            <span style="font-size:.7rem;">Available</span>
+          </label>
+          <div style="display:flex;gap:.3rem;align-items:center;flex-wrap:wrap;">
+            <span class="expiry ${exp.cls}">${exp.html}</span>
+            <button type="button" class="btn ghost upload-btn">📷</button>
+            <button type="button" class="btn danger del-btn">🗑</button>
+          </div>
+        </div>
+        <input type="file" class="photo-input" accept="image/*" style="display:none;">
+      </div>`;
+    list.appendChild(row);
+
+    dayBoxes(row.querySelector('.item-days'), itemDays, async (newDays) => {
+      const it = menuState.find(m => m.id === item.id);
+      if (!it) return;
+      it.days = newDays;
+      try { await fb.saveMenuItem(it); showToast('Days updated', 'success'); }
+      catch (e) { showToast('Save failed: ' + e.message, 'error'); }
+    });
   });
+
+  attachMenuHandlers();
+  updateBulkCount();
 }
 
-// Remove item
-function removeMenuItem(id) {
-  menuState = menuState.filter(m => m.id !== id);
-  renderMenu();
+function updateBulkCount() {
+  $('bulkCount').textContent = document.querySelectorAll('.bulk-select:checked').length + ' selected';
 }
 
-// Add item
-function addMenuItem() {
-  const name = document.getElementById('newName').value.trim();
-  const desc = document.getElementById('newDesc').value.trim();
-  const price = parseFloat(document.getElementById('newPrice').value || 0);
-  const available = document.getElementById('newAvailable').checked;
-  if (!name || !desc || isNaN(price)) return;
-  const item = { id: 'item-' + Date.now(), name, price, desc, img: '', available };
-  menuState.push(item);
-  renderMenu();
-  document.getElementById('newName').value='';
-  document.getElementById('newDesc').value='';
-  document.getElementById('newPrice').value='';
+function attachMenuHandlers() {
+  const list = $('menuList');
+
+  list.querySelectorAll('.bulk-select').forEach(cb => cb.addEventListener('change', updateBulkCount));
+
+  list.querySelectorAll('.del-btn').forEach(btn => btn.addEventListener('click', async () => {
+    const id = btn.closest('.menu-row').dataset.id;
+    if (!confirm('Delete this dish?')) return;
+    btn.disabled = true;
+    try { await fb.deleteMenuItem(id); showToast('Dish deleted', 'success'); }
+    catch (e) { showToast('Delete failed: ' + e.message, 'error'); btn.disabled = false; }
+  }));
+
+  list.querySelectorAll('.upload-btn').forEach(btn => btn.addEventListener('click', () => {
+    btn.closest('.menu-row').querySelector('.photo-input').click();
+  }));
+
+  list.querySelectorAll('.photo-input').forEach(input => input.addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const row = input.closest('.menu-row');
+    const btn = row.querySelector('.upload-btn');
+    btn.disabled = true; btn.textContent = '⏳';
+    try {
+      const small = await downscaleImage(file);
+      const url = await fb.uploadMenuImage(small, row.dataset.id);
+      const it = menuState.find(m => m.id === row.dataset.id);
+      if (it) { it.img = url; await fb.saveMenuItem(it); }
+      showToast('Photo uploaded (' + Math.round(small.size / 1024) + ' KB)', 'success');
+    } catch (err) { showToast('Upload failed: ' + err.message, 'error'); }
+    finally { btn.disabled = false; btn.textContent = '📷'; }
+  }));
+
+  list.querySelectorAll('.inp-name, .inp-desc, .inp-price').forEach(inp => {
+    inp.addEventListener('input', () => {
+      const it = menuState.find(m => m.id === inp.closest('.menu-row').dataset.id);
+      if (!it) return;
+      if (inp.classList.contains('inp-name')) it.name = inp.value;
+      if (inp.classList.contains('inp-desc')) it.desc = inp.value;
+      if (inp.classList.contains('inp-price')) { const v = parseFloat(inp.value); if (!isNaN(v)) it.price = v; }
+      inp.classList.toggle('invalid', !inp.value.trim() || (inp.classList.contains('inp-price') && Number(inp.value) < 0));
+    });
+    inp.addEventListener('blur', async () => {
+      const it = menuState.find(m => m.id === inp.closest('.menu-row').dataset.id);
+      if (!it || !it.name) return;
+      try { await fb.saveMenuItem(it); } catch (e) { showToast('Save failed: ' + e.message, 'error'); }
+    });
+  });
+
+  list.querySelectorAll('.inp-available-cb').forEach(cb => cb.addEventListener('change', async () => {
+    const it = menuState.find(m => m.id === cb.closest('.menu-row').dataset.id);
+    if (!it) return;
+    it.available = cb.checked;
+    try { await fb.saveMenuItem(it); } catch (e) { showToast('Save failed: ' + e.message, 'error'); }
+  }));
+
+  list.querySelectorAll('.inp-img').forEach(inp => inp.addEventListener('blur', async () => {
+    const it = menuState.find(m => m.id === inp.closest('.menu-row').dataset.id);
+    if (!it) return;
+    it.img = inp.value.trim();
+    try { await fb.saveMenuItem(it); showToast('Image saved', 'success'); }
+    catch (e) { showToast('Save failed: ' + e.message, 'error'); }
+  }));
 }
 
-// Save menu
-document.getElementById('saveMenuBtn').onclick = async () => {
-  // sync inputs into menuState
-  const rows = document.querySelectorAll('.menu-row');
-  rows.forEach((row, idx) => {
-    const inpName = row.querySelector('.inp-name').value.trim();
-    const inpPrice = parseFloat(row.querySelector('.inp-price').value || 0);
-    const inpDesc = row.querySelector('.inp-desc').value.trim();
-    const inpImg = row.querySelector('.inp-img').value.trim();
-    const cb = row.querySelector('.inp-available-cb').checked;
-    if (menuState[idx]) {
-      menuState[idx].name = inpName;
-      menuState[idx].price = inpPrice;
-      menuState[idx].desc = inpDesc;
-      menuState[idx].img = inpImg;
-      menuState[idx].available = cb;
+async function downscaleImage(file, maxDim = 1200, quality = 0.82) {
+  try {
+    if (!file.type.startsWith('image/') || file.size < 300 * 1024) return file;
+    const bmp = await createImageBitmap(file);
+    const scale = Math.min(1, maxDim / Math.max(bmp.width, bmp.height));
+    const w = Math.round(bmp.width * scale), h = Math.round(bmp.height * scale);
+    const canvas = document.createElement('canvas');
+    canvas.width = w; canvas.height = h;
+    canvas.getContext('2d').drawImage(bmp, 0, 0, w, h);
+    const blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', quality));
+    if (!blob) return file;
+    return new File([blob], String(file.name).replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' });
+  } catch (e) { return file; }
+}
+
+/* ---------------- bulk menu ---------------- */
+function selectedIds() {
+  return Array.from(document.querySelectorAll('.bulk-select:checked'))
+    .map(cb => cb.closest('.menu-row').dataset.id);
+}
+
+$('selectAllBtn').addEventListener('click', () => {
+  const boxes = Array.from(document.querySelectorAll('.bulk-select'));
+  const all = boxes.every(b => b.checked);
+  boxes.forEach(b => b.checked = !all);
+  updateBulkCount();
+});
+
+$('bulkExpirySelect').addEventListener('change', (e) => {
+  $('bulkExpiryCustom').style.display = e.target.value === 'custom' ? 'inline-block' : 'none';
+});
+
+$('bulkSetExpiryBtn').addEventListener('click', async () => {
+  const ids = selectedIds();
+  if (!ids.length) { showToast('Select dishes first', 'error'); return; }
+  const mode = $('bulkExpirySelect').value;
+  let iso = null;
+  if (mode === 'none') iso = null;
+  else if (mode === 'week') { const d = new Date(); d.setDate(d.getDate() + 7); d.setHours(23,59,59,999); iso = d.toISOString(); }
+  else if (mode === 'custom') {
+    const v = $('bulkExpiryCustom').value;
+    if (!v) { showToast('Pick a date', 'error'); return; }
+    const d = new Date(v); d.setHours(23,59,59,999); iso = d.toISOString();
+  } else { showToast('Choose an expiry option', 'error'); return; }
+
+  await patchItems(ids, { expiresAt: iso }, iso ? 'Expiry updated' : 'Expiry cleared');
+});
+
+$('bulkAvailableBtn').addEventListener('click', async () => {
+  const ids = selectedIds();
+  if (!ids.length) { showToast('Select dishes first', 'error'); return; }
+  await patchItems(ids, { available: true }, 'Marked available');
+});
+
+$('bulkUnavailableBtn').addEventListener('click', async () => {
+  const ids = selectedIds();
+  if (!ids.length) { showToast('Select dishes first', 'error'); return; }
+  await patchItems(ids, { available: false }, 'Marked unavailable');
+});
+
+async function patchItems(ids, patch, okMsg) {
+  try {
+    for (const id of ids) {
+      const it = menuState.find(m => m.id === id);
+      if (!it) continue;
+      Object.assign(it, patch);
+      await fb.saveMenuItem(it);
     }
+    showToast(okMsg, 'success');
+  } catch (e) { showToast('Update failed: ' + e.message, 'error'); }
+}
+
+$('seedMenuBtn').addEventListener('click', async () => {
+  if (menuState.length) { showToast('Menu already has dishes', 'info'); return; }
+  const btn = $('seedMenuBtn');
+  btn.disabled = true; btn.textContent = 'Seeding…';
+  try { await fb.seedMenu(window.MENU_DATA || []); showToast('Default menu seeded', 'success'); }
+  catch (e) { showToast('Seed failed: ' + e.message, 'error'); }
+  finally { btn.disabled = false; btn.textContent = 'Seed default menu'; }
+});
+
+/* new-dish day picker */
+let newDaysSel = [];
+dayBoxes($('newDays'), [], (sel) => { newDaysSel = sel; });
+
+$('addMenuItemBtn').addEventListener('click', async () => {
+  const name = $('newName').value.trim();
+  const price = parseFloat($('newPrice').value);
+  $('newName').classList.toggle('invalid', !name);
+  $('newPrice').classList.toggle('invalid', isNaN(price) || price < 0);
+  if (!name || isNaN(price) || price < 0) { showToast('Name and a valid price are required', 'error'); return; }
+
+  try {
+    await fb.saveMenuItem({
+      name,
+      desc: $('newDesc').value.trim(),
+      price,
+      img: '',
+      available: true,
+      days: newDaysSel.length ? newDaysSel : SU.DAYS.map(d => d.key)
+    });
+    $('newName').value = ''; $('newDesc').value = ''; $('newPrice').value = '';
+    newDaysSel = [];
+    dayBoxes($('newDays'), [], (sel) => { newDaysSel = sel; });
+    showToast('Dish added', 'success');
+  } catch (e) { showToast('Add failed: ' + e.message, 'error'); }
+});
+
+/* ---------------- students ---------------- */
+function renderStudents() {
+  const q = $('studentSearch').value.trim().toLowerCase();
+  const list = studentsState.filter(s => !q || (s.name + ' ' + s.class).toLowerCase().includes(q));
+  const body = $('studentsBody');
+  body.innerHTML = '';
+  $('studentsEmpty').style.display = studentsState.length ? 'none' : 'block';
+  $('studentCount').textContent = studentsState.length + ' students';
+
+  list.forEach(s => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${esc(s.name)}</td><td>${esc(s.class || '')}</td>
+      <td><button class="btn danger stu-del" data-id="${esc(s.id)}">Delete</button></td>`;
+    body.appendChild(tr);
   });
 
-  if (CONFIG.DEMO_MODE || !CONFIG.API_URL) {
-    localStorage.setItem('sjk6Menu', JSON.stringify(menuState));
-    renderMenu();
-    document.getElementById('menuSaveMsg').innerHTML = '<span class="saved">Menu saved (demo).</span>';
+  body.querySelectorAll('.stu-del').forEach(btn => btn.addEventListener('click', async () => {
+    if (!confirm('Delete this student?')) return;
+    btn.disabled = true;
+    try { await fb.deleteStudent(btn.dataset.id); showToast('Student removed', 'success'); }
+    catch (e) { showToast('Delete failed: ' + e.message, 'error'); btn.disabled = false; }
+  }));
+}
+
+$('studentSearch').addEventListener('input', renderStudents);
+
+$('addStudentBtn').addEventListener('click', async () => {
+  const name = $('stuName').value.trim();
+  if (!name) { $('stuName').classList.add('invalid'); showToast('Name required', 'error'); return; }
+  $('stuName').classList.remove('invalid');
+  try {
+    await fb.saveStudent({ name, class: $('stuClass').value.trim(), active: true });
+    $('stuName').value = ''; $('stuClass').value = '';
+    showToast('Student added', 'success');
+  } catch (e) { showToast('Add failed: ' + e.message, 'error'); }
+});
+
+function parseCsv(text) {
+  const lines = String(text).replace(/\r/g, '').split('\n').filter(l => l.trim());
+  const split = (line) => {
+    const out = []; let cur = ''; let q = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (ch === '"') { if (q && line[i+1] === '"') { cur += '"'; i++; } else q = !q; }
+      else if (ch === ',' && !q) { out.push(cur); cur = ''; }
+      else cur += ch;
+    }
+    out.push(cur);
+    return out.map(s => s.trim());
+  };
+  let rows = lines.map(split);
+  if (rows.length && /name/i.test(rows[0][0] || '')) rows = rows.slice(1);
+  // Only name + class are stored — no parent emails in the public roster (privacy).
+  return rows.filter(r => r[0]).map(r => ({ name: r[0], class: r[1] || '', active: true }));
+}
+
+$('importCsvBtn').addEventListener('click', () => $('csvFile').click());
+$('csvFile').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  try {
+    const rows = parseCsv(await file.text());
+    if (!rows.length) { showToast('No rows found', 'error'); return; }
+    const n = await fb.importStudents(rows);
+    showToast(`Imported ${n} students`, 'success');
+  } catch (err) { showToast('Import failed: ' + err.message, 'error'); }
+  finally { e.target.value = ''; }
+});
+
+$('csvTemplateBtn').addEventListener('click', () => {
+  const csv = 'name,class\nAlicia Tan,Form 1 - A\nRavi Kumar,Form 1 - B\n';
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' }));
+  a.download = 'students-template.csv';
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+
+/* ---------------- settings ---------------- */
+function renderScheduleUI() {
+  $('cutoffTime').value = schedule.cutoffTime || '09:00';
+  $('daysBefore').value = String(schedule.daysBefore != null ? schedule.daysBefore : 0);
+  $('orderingPaused').checked = !!schedule.orderingPaused;
+  $('canteenWhatsApp').value = schedule.canteenWhatsApp || '';
+
+  // status for the next open school day
+  const now = new Date();
+  const upcoming = SU.schoolDays(now, 2);
+  const closedDates = schedule.closedDates || [];
+
+  $('closedList').innerHTML = closedDates.length
+    ? '<span class="hint" style="width:100%;">Click a date to remove it:</span>' +
+      closedDates.slice().sort().map(d =>
+        `<button type="button" class="daybox on" data-remove="${esc(d)}" title="Remove ${esc(d)}" style="cursor:pointer;border:1px solid var(--border);">${esc(d)} &times;</button>`
+      ).join('')
+    : '<span class="hint">No holidays set.</span>';
+
+  const sample = upcoming.find(d => !closedDates.includes(d.dateKey));
+  const box = $('cutoffStatus');
+  if (!sample) {
+    box.className = 'status closed';
+    $('cutoffStatusText').textContent = 'No open school days in the next two weeks — check holidays/pause setting.';
     return;
   }
-  // Live mode: POST via hidden form
-  const form = document.createElement('form');
-  form.method = 'POST';
-  form.action = apiUrl('updatemenu', '&key=' + encodeURIComponent(CONFIG.ADMIN_KEY || 'sjk6admin'));
-  form.target = 'menuIframe';
-  const hiddenInputs = [
-    {name:'menu', value: JSON.stringify(menuState)}
-  ];
-  hiddenInputs.forEach(i => { const el = document.createElement('input'); el.type='hidden'; el.name=i.name; el.value=i.value; form.appendChild(el); });
-  const iframe = document.getElementById('menuIframe') || (()=>{const el=document.createElement('iframe'); el.name='menuIframe'; el.style.display='none'; document.body.appendChild(el); return el;})();
-  form.submit();
-  document.getElementById('menuSaveMsg').innerHTML = '<span class="saved">Menu saved.</span>';
-};
 
-// Save orders state (demo)
-function saveOrders() {
-  if (CONFIG.DEMO_MODE || !CONFIG.API_URL) {
-    localStorage.setItem('sjk6Orders', JSON.stringify(ordersState));
-  }
-}
-
-function escapeHtml(s) {
-  return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":"&#39;"}[c]));
-}
-
-// Init
-window.addEventListener('load', () => {
-  // Restore demo menu if exists
-  if (CONFIG.DEMO_MODE || !CONFIG.API_URL) {
-    const saved = localStorage.getItem('sjk6Menu');
-    if (saved) { try { menuState = JSON.parse(saved); } catch(e) {} }
-    modeIndicator();
+  const st = SU.stateForDate(sample.date, schedule, now);
+  if (schedule.orderingPaused) {
+    box.className = 'status closed';
+    $('cutoffStatusText').textContent = '⏸ Ordering is paused — parents cannot order.';
+  } else if (st.closed) {
+    box.className = 'status closed';
+    $('cutoffStatusText').textContent = `Cutoff for ${SU.fmtDate(sample.date)} passed at ${SU.fmt(st.deadline)} — next open day shown on the parent page.`;
   } else {
-    modeIndicator();
+    box.className = 'status open';
+    $('cutoffStatusText').textContent = `Ordering open for ${SU.fmtDate(sample.date)} — closes ${SU.fmt(st.deadline)}.`;
   }
-});
-</script>
+}
 
+$('btnSaveSchedule').addEventListener('click', async () => {
+  const btn = $('btnSaveSchedule');
+  btn.disabled = true; btn.textContent = 'Saving…';
+  // Compute cutoffMinutes from cutoffTime 'HH:MM' for Firestore rule deadline math
+  const cutoffTime = $('cutoffTime').value || '09:00';
+  const [h, m] = cutoffTime.split(':').map(Number);
+  const cutoffMinutes = (isNaN(h) ? 9 : Math.min(23, h)) * 60 + (isNaN(m) ? 0 : Math.min(59, m));
+
+  try {
+    await fb.setSchedule({
+      cutoffTime: cutoffTime,
+      daysBefore: Number($('daysBefore').value),
+      cutoffMinutes,
+      orderingPaused: $('orderingPaused').checked,
+      canteenWhatsApp: $('canteenWhatsApp').value.trim() || undefined,
+      closedDates: schedule.closedDates || []
+    });
+    showToast('Schedule saved', 'success');
+  } catch (e) { showToast('Save failed: ' + e.message, 'error'); }
+  finally { btn.disabled = false; btn.textContent = 'Save'; }
+});
+
+$('btnAddClosed').addEventListener('click', async () => {
+  const v = $('closedDate').value;
+  if (!v) { showToast('Pick a date', 'error'); return; }
+  const list = new Set(schedule.closedDates || []);
+  list.add(v);
+  try {
+    await fb.setSchedule({ closedDates: Array.from(list) });
+    $('closedDate').value = '';
+    showToast('Holiday added', 'success');
+  } catch (e) { showToast('Failed: ' + e.message, 'error'); }
+});
+
+/* clicking a holiday chip removes it */
+$('closedList').addEventListener('click', async (e) => {
+  const chip = e.target.closest('[data-remove]');
+  if (!chip) return;
+  const dateKey = chip.dataset.remove;
+  const list = (schedule.closedDates || []).filter(d => d !== dateKey);
+  chip.disabled = true;
+  try { await fb.setSchedule({ closedDates: list }); showToast('Holiday removed', 'success'); }
+  catch (err) { chip.disabled = false; showToast('Failed: ' + err.message, 'error'); }
+});
+
+$('printKitchenBtn').addEventListener('click', () => { renderKitchen(); window.print(); });
+
+/* ---------------- CSV export ---------------- */
+$('exportCsvBtn').addEventListener('click', () => {
+  const rows = filteredOrders();
+  if (!rows.length) { showToast('Nothing to export', 'info'); return; }
+  const q = (v) => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+  const header = ['Ordered at','Serving day','Order','Parent','Student','Class','Remarks','Items','Total','Payment','Status'];
+  const body = rows.map(o => [
+    o.timestamp || '', o.serveDate || o.day || '', o.orderNo || o.id || '', o.parentName || '', o.studentName || '',
+    o.studentClass || '', o.remarks || '',
+    (o.items || []).map(i => `${i.name} x${i.qty}`).join('; '),
+    Number(o.total || 0).toFixed(2), o.paymentStatus || 'unpaid', o.status || 'pending'
+  ].map(q).join(','));
+  const csv = [header.map(q).join(','), ...body].join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' }));
+  a.download = 'sjk6-orders-' + SU.ymd(new Date()) + '.csv';
+  a.click();
+  URL.revokeObjectURL(a.href);
+  showToast('Exported ' + rows.length + ' orders', 'success');
+});
+
+/* menu editing: pause snapshot re-renders while typing; catch up on leave (attached once) */
+$('menuList').addEventListener('focusin', () => { isEditingMenu = true; });
+$('menuList').addEventListener('focusout', () => setTimeout(() => {
+  const inside = !!document.activeElement && !!document.activeElement.closest('#menuList');
+  if (inside) return;
+  isEditingMenu = false;
+  if (menuDirty) { menuDirty = false; renderMenu(); }
+}, 0));
+
+/* ---------------- events ---------------- */
+$('loginBtn').addEventListener('click', doLogin);
+$('email').addEventListener('keydown', e => { if (e.key === 'Enter') $('password').focus(); });
+$('password').addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
+$('logoutBtn').addEventListener('click', doLogout);
+$('signOutBtn2').addEventListener('click', doLogout);
+$('recheckBtn').addEventListener('click', () => initApp());
+$('copyUidBtn').addEventListener('click', () => {
+  const f = $('uidField');
+  navigator.clipboard?.writeText(f.value).then(
+    () => showToast('UID copied', 'success'),
+    () => { f.select(); document.execCommand('copy'); showToast('UID copied', 'success'); }
+  );
+});
+
+['filterStatus','filterPayment'].forEach(id => $(id).addEventListener('change', renderOrders));
+$('searchBox').addEventListener('input', renderOrders);
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') document.querySelectorAll('.toast').forEach(t => t.remove());
+});
+
+// PWA service worker (offline shell)
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
+
+initApp();
+</script>
 </body>
 </html>

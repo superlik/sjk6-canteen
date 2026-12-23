@@ -3,357 +3,592 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>SJK6 CANTEEN — Parent Order</title>
+  <title>SJK6 CANTEEN — Order</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#e27d3f">
   <style>
-    :root {
-      --primary: #e27d3f;
-      --primary-dark: #bf6126;
-      --bg: #fafafa;
-      --text: #212121;
-      --muted: #666666;
-      --card: #ffffff;
-      --border: #e0e0e0;
-      --accent: #ff6b6b;
+    :root { --primary:#e27d3f; --primary-dark:#bf6126; --bg:#fafafa; --text:#212121; --muted:#666; --card:#fff; --border:#e0e0e0; --ok:#2e7d32; --err:#c62828; --info:#1565c0; }
+    * { box-sizing:border-box; margin:0; padding:0; }
+    body { font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif; background:var(--bg); color:var(--text); line-height:1.5; }
+    a { color:var(--primary); text-decoration:none; }
+    header { background:var(--primary); color:#fff; padding:1.1rem 1rem; }
+    header h1 { font-size:1.4rem; }
+    header p { font-size:.85rem; opacity:.92; margin-top:.15rem; }
+    nav { background:var(--card); padding:.4rem 1rem; border-bottom:1px solid var(--border); position:sticky; top:0; z-index:10; }
+    nav ul { display:flex; gap:1.2rem; list-style:none; flex-wrap:wrap; }
+    nav a { font-weight:500; color:var(--text); font-size:.85rem; }
+    main { max-width:760px; margin:1.25rem auto; padding:0 1rem 2rem; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:1.25rem; margin-bottom:1.25rem; }
+    .card h2 { font-size:1.1rem; margin-bottom:.85rem; color:var(--primary); }
+
+    .daystrip { display:flex; gap:.4rem; overflow-x:auto; padding-bottom:.3rem; }
+    .daychip { flex:1 0 auto; min-width:78px; border:1px solid var(--border); background:#fff; border-radius:10px; padding:.5rem .4rem; text-align:center; cursor:pointer; font-family:inherit; }
+    .daychip .dow { font-size:.7rem; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); font-weight:600; }
+    .daychip .date { font-size:1rem; font-weight:700; }
+    .daychip .state { font-size:.62rem; font-weight:600; }
+    .daychip.open .state { color:var(--ok); }
+    .daychip.closed { opacity:.5; }
+    .daychip.closed .state { color:var(--err); }
+    .daychip.active { border-color:var(--primary); box-shadow:0 0 0 2px rgba(226,125,63,.18); }
+    .daychip .count { font-size:.6rem; color:var(--primary); font-weight:700; }
+
+    .notice { border-radius:10px; padding:.8rem 1rem; margin-bottom:1rem; font-size:.86rem; }
+    .notice.info { background:#e3f2fd; color:var(--info); border:1px solid #bbdefb; }
+    .notice.warn { background:#fff3e0; color:#ef6c00; border:1px solid #ffe0b2; }
+    .notice.closed { background:#ffebee; color:var(--err); border:1px solid #ef9a9a; }
+
+    .menu-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(155px,1fr)); gap:.85rem; }
+    .menu-card { background:#fafafa; border:1px solid var(--border); border-radius:10px; padding:.85rem; text-align:center; display:flex; flex-direction:column; }
+    .menu-card .img-wrap { width:100%; aspect-ratio:1/1; border-radius:8px; overflow:hidden; margin-bottom:.6rem; background:#eee; }
+    .menu-card img { width:100%; height:100%; object-fit:cover; display:block; }
+    .menu-card .name { font-weight:600; font-size:.92rem; }
+    .menu-card .price { color:var(--primary); font-weight:700; }
+    .menu-card .desc { font-size:.76rem; color:var(--muted); margin-top:.2rem; }
+    .qty-control { display:flex; align-items:center; justify-content:center; gap:.45rem; margin-top:.6rem; }
+    .qty-btn { width:30px; height:30px; border:1px solid var(--border); border-radius:50%; background:#fff; font-size:1rem; cursor:pointer; }
+    .qty-btn:hover:not(:disabled) { background:#f0f0f0; }
+    .qty-btn:disabled { opacity:.35; cursor:not-allowed; }
+    .qty-input { width:40px; text-align:center; border:1px solid var(--border); border-radius:6px; font-size:.95rem; padding:.15rem; }
+
+    .cart-item { display:flex; justify-content:space-between; padding:.4rem 0; border-bottom:1px solid #eee; font-size:.88rem; }
+    .cart-total { font-size:1.05rem; font-weight:700; margin-top:.6rem; color:var(--primary); }
+    .form-row { margin-bottom:.8rem; }
+    .form-row label { display:block; margin-bottom:.3rem; font-weight:500; font-size:.86rem; }
+    .form-row input, .form-row textarea { width:100%; padding:.55rem; border:1px solid var(--border); border-radius:6px; font-size:.95rem; }
+    .form-row input:focus, .form-row textarea:focus { outline:none; border-color:var(--primary); box-shadow:0 0 0 2px rgba(226,125,63,.18); }
+    button.primary { width:100%; padding:.7rem; background:var(--primary); color:#fff; border:none; border-radius:8px; font-size:.98rem; font-weight:600; cursor:pointer; }
+    button.primary:hover:not(:disabled) { background:var(--primary-dark); }
+    button.primary:disabled { opacity:.5; cursor:not-allowed; }
+    .muted { color:var(--muted); font-size:.82rem; }
+
+    #toastContainer { position:fixed; bottom:1rem; left:1rem; right:1rem; z-index:1000; display:flex; flex-direction:column; gap:.5rem; pointer-events:none; }
+    .toast { padding:.7rem .9rem; border-radius:8px; background:#333; color:#fff; font-size:.85rem; display:flex; gap:.6rem; align-items:center; pointer-events:auto; box-shadow:0 4px 12px rgba(0,0,0,.18); }
+    .toast.success { background:var(--ok); } .toast.error { background:var(--err); } .toast.info { background:var(--info); }
+    .toast .msg { flex:1; }
+    .toast .close { background:transparent; border:none; color:#fff; font-size:1.1rem; cursor:pointer; opacity:.75; }
+    @media (min-width:640px) { #toastContainer { left:auto; right:1rem; width:360px; } }
+
+    .my-orders .row { display:flex; justify-content:space-between; gap:.5rem; padding:.4rem 0; border-bottom:1px solid #eee; font-size:.82rem; }
+
+    footer { text-align:center; color:var(--muted); font-size:.78rem; padding:1.5rem 0; }
+    @media (max-width:480px) {
+      main { padding:0 .7rem 1.5rem; }
+      .card { padding:1rem; }
+      .menu-grid { grid-template-columns:repeat(2,1fr); gap:.65rem; }
+      .daychip { min-width:70px; }
     }
-
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-
-    html { scroll-behavior: smooth; }
-
-    body {
-      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.5;
-    }
-
-    a { color: var(--primary); text-decoration: none; }
-    a:hover { color: var(--primary-dark); }
-
-    /* ---- Header ---- */
-    header {
-      background: var(--primary);
-      color: #fff;
-      padding: 1.5rem 2rem;
-    }
-    header h1 { font-size: 1.8rem; font-weight: 700; }
-
-    nav { background: var(--card); padding: 0.5rem 2rem; border-bottom: 1px solid var(--border); }
-    nav ul { display: flex; gap: 2rem; list-style: none; align-items: center; }
-    nav a { font-weight: 500; color: var(--text); }
-
-    main { max-width: 860px; margin: 2rem auto; padding: 0 1.5rem; }
-
-    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 2rem; margin-bottom: 2rem; }
-
-    .card h2 { font-size: 1.3rem; margin-bottom: 1.2rem; padding-bottom: 0.5rem; border-bottom: 2px solid var(--border); color: var(--primary); }
-
-    /* ---- Hero ---- */
-    .hero { text-align: center; margin: 2rem 0; }
-    .hero .tagline { font-size: 1.1rem; color: var(--muted); margin-top: 0.5rem; }
-    .hero .badge { display:inline-block; background:var(--primary); color:#fff;padding:0.25rem 0.75rem;border-radius:4px;font-size:0.75rem;margin-left:0.5rem; }
-
-    /* ---- Menu grid ---- */
-    .menu-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:1rem; }
-    .menu-card { background:#fafafa;border:1px solid var(--border);border-radius:8px;padding:1rem;text-align:center;transition:transform .2s,box-shadow .2s;}
-    .menu-card:hover { transform:translateY(-4px); box-shadow:0 6px 12px rgba(0,0,0,.08); }
-    .menu-card .img-wrap { width:100%; aspect-ratio:1/1; border-radius:6px; overflow:hidden; margin-bottom:0.75rem; position:relative;}
-    .menu-card .img-wrap img { width:100%; height:100%; object-fit:cover; display:block; }
-    .menu-card .label { font-weight:600; margin-bottom:0.25rem; display:block; }
-    .menu-card .price { color:var(--primary); font-weight:700; margin-bottom:0.25rem; display:block; }
-    .menu-card .desc { font-size:0.85rem; color:var(--muted); margin-top:0.25rem; line-height:1.4; text-align:left; }
-    .menu-card .qty-control { display:flex; align-items:center; justify-content:center; gap:0.5rem; margin-top:0.5rem; }
-    .menu-card .qty-btn { width:28px;height:28px;border:1px solid var(--border);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:1rem;cursor:pointer;background:#fff;}
-    .menu-card .qty-input { width:36px; text-align:center; border:1px solid var(--border); border-radius:4px; font-size:1rem; }
-    .menu-card .add-btn { width:100%;padding:0.5rem;background:var(--primary);color:#fff;border:none;border-radius:6px;font-size:0.9rem;margin-top:0.5rem;cursor:pointer;}
-    .menu-card .add-btn:disabled { background:#ccc;cursor:not-allowed; }
-
-    /* ---- Cart summary ---- */
-    .cart-summary { background:#fafafa;border:1px solid var(--border);border-radius:12px;padding:1.5rem;margin:1.5rem 0;}
-    .cart-item { display:flex; justify-content:space-between; align-items:center; padding:0.5rem 0;border-bottom:1px solid #eee;}
-    .cart-item .name { font-weight:500; }
-    .cart-item .subtotal { color:var(--primary); font-weight:600; }
-    .cart-total { font-size:1.2rem; font-weight:700; margin-top:1rem; color:var(--primary); }
-
-    /* ---- Order form ---- */
-    .order-form .form-row { margin-bottom:1rem; }
-    .order-form label { display:block; margin-bottom:0.4rem; font-weight:500; }
-    .order-form input,.order-form select,.order-form textarea { width:100%;padding:0.6rem;border:1px solid var(--border);border-radius:6px;font-size:1rem;transition:border-color .2s;}
-    .order-form input:focus,.order-form select:focus,.order-form textarea:focus { outline:none;border-color:var(--primary); }
-    .order-form .small { font-size:0.85rem; color:var(--muted); margin-top:0.5rem; display:block; }
-
-    /* ---- Demo/Live indicators ---- */
-    .mode-indicator { padding:0.5rem 1rem; border-radius:20px; font-size:0.85rem; margin-bottom:1rem; }
-    .mode-indicator.demo { background:#e3f2fd; color:#1565c0; }
-    .mode-indicator.live { background:#fff3e0; color:#f57c00; }
-
-    /* Reduced motion */
-    @media (prefers-reduced-motion: reduce) { .menu-card *, .qty-btn { transition:none; } }
   </style>
 </head>
 <body>
 
 <header>
   <h1>SJK6 CANTEEN</h1>
-  <p class="tagline">Parent Order System</p>
-  <nav>
+  <p>Order for the school day — Mon to Fri</p>
+  <nav aria-label="Main">
     <ul>
-      <li><a href="#menu">Menu</a></li>
-      <li><a href="#order">Order</a></li>
+      <li><a href="#days">Order</a></li>
+      <li><a href="#myorders">My orders</a></li>
       <li><a href="admin.html">Admin</a></li>
     </ul>
   </nav>
 </header>
 
+<div id="toastContainer" aria-live="polite"></div>
+
 <main>
+  <div id="notice" class="notice info" style="display:none;"></div>
 
-  <!-- Mode indicator -->
-  <div id="modeInd" class="mode-indicator demo"></div>
-
-  <!-- Hero -->
-  <section class="hero">
-    <div style="background:#fff;padding:2rem;border-radius:12px;max-width:600px;margin:0 auto;">
-      <h2 style="margin-bottom:0.5rem;">Weekly Meal Pre-order</h2>
-      <p style="color:var(--muted);">Deadline: Every Wednesday 3pm. Delivery every Friday.</p>
-    </div>
+  <section class="card" id="days">
+    <h2>Choose a day</h2>
+    <div class="daystrip" id="dayStrip" role="tablist" aria-label="School days"></div>
   </section>
 
-  <!-- Menu -->
-  <section id="menu" class="card">
-    <h2>Menu This Week</h2>
+  <section class="card">
+    <h2 id="menuHeading">Menu</h2>
+    <div id="dayNotice" class="notice" style="display:none;"></div>
     <div class="menu-grid" id="menuGrid"></div>
+    <p id="menuEmpty" class="muted" style="display:none;text-align:center;padding:1rem;">No dishes for this day.</p>
   </section>
 
-  <!-- Cart -->
-  <section id="cart" class="cart-summary" style="display:none;">
-    <h3>Cart <span id="cartItemCount">0</span> items</h3>
+  <section class="card" id="cart" style="display:none;">
+    <h2>Your order — <span id="cartDay"></span></h2>
     <div id="cartItems"></div>
-    <div class="cart-total" id="cartTotal">Total: --</div>
-    <button id="checkoutBtn" style="width:100%;padding:0.7rem;background:var(--primary);color:#fff;border:none;border-radius:6px;font-size:1rem;font-weight:600;margin-top:1rem;cursor:pointer;">Proceed to Order</button>
+    <div class="cart-total" id="cartTotal">Total: $0.00</div>
   </section>
 
-  <!-- Order Form -->
-  <section id="order" class="card">
-    <h2>Place Your Order</h2>
-
-    <form id="orderForm" class="order-form" onsubmit="return handleSubmit(event)">
+  <section class="card">
+    <h2>Details</h2>
+    <form id="orderForm" novalidate>
       <div class="form-row">
-        <label for="parentName">Parent / Guardian Name</label>
-        <input type="text" id="parentName" required placeholder="Your full name">
+        <label for="studentName">Student name *</label>
+        <input type="text" id="studentName" list="studentList" placeholder="Start typing…" autocomplete="off" maxlength="80">
+        <datalist id="studentList"></datalist>
       </div>
       <div class="form-row">
-        <label for="studentName">Student Name</label>
-        <input type="text" id="studentName" required placeholder="Your child's name">
+        <label for="studentClass">Class</label>
+        <input type="text" id="studentClass" placeholder="e.g. Form 1 - A" autocomplete="off" maxlength="40">
       </div>
       <div class="form-row">
-        <label for="studentClass">Class / Level</label>
-        <input type="text" id="studentClass" placeholder="e.g. Form 1 - A">
+        <label for="parentName">Parent / guardian name *</label>
+        <input type="text" id="parentName" placeholder="Your full name" autocomplete="name" maxlength="80">
       </div>
       <div class="form-row">
-        <label>Remarks / Allergies</label>
-        <textarea id="remarks" rows="3" placeholder="e.g. No peanuts, extra chilli"></textarea>
+        <label for="remarks">Remarks / allergies</label>
+        <textarea id="remarks" rows="2" placeholder="e.g. No peanuts" maxlength="500"></textarea>
       </div>
-      <button type="submit" id="submitBtn">Submit Order</button>
+      <button type="submit" class="primary" id="submitBtn" disabled>Add dishes first</button>
+      <div id="orderDone" class="notice info" style="display:none;margin-top:.8rem;" role="status"></div>
     </form>
-
-    <p class="small" id="orderMsg"></p>
   </section>
 
+  <section class="card my-orders" id="myorders" style="display:none;">
+    <h2>My recent orders</h2>
+    <div id="myOrdersList"></div>
+  </section>
 </main>
 
-<footer style="margin-top:3rem;padding:2rem 0;text-align:center;color:var(--muted);font-size:0.85rem;border-top:1px solid var(--border);">
-  SJK6 CANTEEN &bull; <a href="https://wa.me/601133272001">WhatsApp 客服</a> &bull; Demo mode active
-</footer>
+<footer>SJK6 CANTEEN &bull; <a href="https://wa.me/601133272001">WhatsApp us</a></footer>
 
-<!-- Shared scripts -->
-<script src="config.js"></script>
+<script src="firebase-config.js"></script>
+<script src="schedule-util.js"></script>
 <script src="menu-data.js"></script>
-
 <script>
-// ---------------------------------------------------
-// State & helpers
-// ---------------------------------------------------
-let cart = {}; // {itemId: qty}
-let orderCounter = 0;
+const SU = window.ScheduleUtil;
 
-function modeIndicator() {
-  const el = document.getElementById('modeInd');
-  if (CONFIG.DEMO_MODE || !CONFIG.API_URL) {
-    el.className = 'mode-indicator demo';
-    el.textContent = 'Demo mode — orders stored locally';
-  } else {
-    el.className = 'mode-indicator live';
-    el.textContent = 'Live mode — connected to backend';
-  }
+let fb = null;
+let menuState = [];
+let studentsState = [];
+let schedule = { cutoffTime: '09:00', daysBefore: 0, closedDates: [], orderingPaused: false };
+let days = [];
+let selectedKey = null;
+let userPickedDay = false; // true once the parent taps a day chip
+let cart = {};          // { dateKey: { itemId: qty } }
+let myOrders = [];      // localStorage history
+
+const LS_CART = 'sjk6CartV3';
+const LS_ORDERS = 'sjk6MyOrdersV2';
+
+const $ = (id) => document.getElementById(id);
+
+/* ---------------- toasts ---------------- */
+function showToast(msg, type = 'info') {
+  const c = $('toastContainer');
+  const t = document.createElement('div');
+  t.className = 'toast ' + type;
+  t.innerHTML = '<span class="msg"></span><button class="close" aria-label="Dismiss">&times;</button>';
+  t.querySelector('.msg').textContent = msg;
+  t.querySelector('.close').onclick = () => t.remove();
+  c.appendChild(t);
+  setTimeout(() => t.remove(), 5000);
 }
 
-// Render menu grid
-function renderMenu() {
-  const grid = document.getElementById('menuGrid');
+const money = (n) => '$' + (Number(n) || 0).toFixed(2);
+
+/* ---------------- storage ---------------- */
+function loadLocal() {
+  try { cart = JSON.parse(localStorage.getItem(LS_CART) || '{}') || {}; } catch (e) { cart = {}; }
+  try { myOrders = JSON.parse(localStorage.getItem(LS_ORDERS) || '[]') || []; } catch (e) { myOrders = []; }
+}
+function saveCart() {
+  try { localStorage.setItem(LS_CART, JSON.stringify(cart)); } catch (e) {}
+}
+function saveHistory() {
+  try { localStorage.setItem(LS_ORDERS, JSON.stringify(myOrders.slice(0, 20))); } catch (e) {}
+}
+
+/* ---------------- day tabs ---------------- */
+function pickFirstOpenDay() {
+  const now = new Date();
+  const openDay = days.find(d => !SU.stateForDate(d.date, schedule, now).closed);
+  return (openDay || days[0]).dateKey;
+}
+
+function buildDays() {
+  days = SU.schoolDays(new Date(), 2);
+  // Keep the user's pick while it is still in range; otherwise (and until the
+  // parent taps a day) auto-select the first day that is still open.
+  const stillThere = days.some(d => d.dateKey === selectedKey);
+  if (!stillThere || !userPickedDay) selectedKey = pickFirstOpenDay();
+  renderDayStrip();
+}
+
+function hideOrderDone() {
+  const el = $('orderDone');
+  if (el) { el.style.display = 'none'; el.innerHTML = ''; }
+}
+
+function renderDayStrip() {
+  const strip = $('dayStrip');
+  strip.innerHTML = '';
+  const now = new Date();
+
+  days.forEach(d => {
+    const st = SU.stateForDate(d.date, schedule, now);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'daychip ' + (st.closed ? 'closed' : 'open') + (d.dateKey === selectedKey ? ' active' : '');
+    btn.setAttribute('role', 'tab');
+    btn.setAttribute('aria-selected', String(d.dateKey === selectedKey));
+    const validIds = new Set(menuState.filter(m =>
+      m.available !== false &&
+      !(m.expiresAt && new Date(m.expiresAt) < now) &&
+      SU.itemOnDay(m, d.key)
+    ).map(m => m.id));
+    const itemCount = Object.entries(cart[d.dateKey] || {}).reduce(
+      (a, [id, q]) => a + (validIds.has(id) ? (Number(q) || 0) : 0), 0);
+    btn.innerHTML = `
+      <div class="dow">${d.short}</div>
+      <div class="date">${d.date.getDate()}</div>
+      <div class="state">${st.closed ? 'closed' : 'open'}</div>
+      ${itemCount ? `<div class="count">${itemCount} item${itemCount > 1 ? 's' : ''}</div>` : ''}`;
+    btn.onclick = () => {
+      userPickedDay = true;
+      if (selectedKey !== d.dateKey) hideOrderDone();
+      selectedKey = d.dateKey;
+      renderDayStrip();
+      renderDay();
+    };
+    strip.appendChild(btn);
+  });
+}
+
+/* ---------------- menu + cart ---------------- */
+function currentDay() { return days.find(d => d.dateKey === selectedKey) || days[0]; }
+
+function dayItems() {
+  const d = currentDay();
+  if (!d) return [];
+  const now = new Date();
+  return menuState.filter(item => {
+    if (item.available === false) return false;
+    if (item.expiresAt && new Date(item.expiresAt) < now) return false;
+    return SU.itemOnDay(item, d.key);
+  });
+}
+
+function renderDay() {
+  const d = currentDay();
+  if (!d) return;
+  const st = SU.stateForDate(d.date, schedule, new Date());
+
+  $('menuHeading').textContent = `Menu — ${SU.fmtDate(d.date)}`;
+
+  const noticeEl = $('dayNotice');
+  if (st.closed) {
+    noticeEl.className = 'notice closed';
+    noticeEl.style.display = 'block';
+    noticeEl.innerHTML = `<strong>Ordering closed for ${SU.fmtDate(d.date)}.</strong> ${st.reason || ''}`;
+  } else {
+    noticeEl.className = 'notice info';
+    noticeEl.style.display = 'block';
+    noticeEl.innerHTML = `Order by <strong>${SU.fmt(dt(st.deadline))}</strong> for ${SU.fmtDate(d.date)}.`;
+  }
+
+  const items = dayItems();
+  const grid = $('menuGrid');
   grid.innerHTML = '';
-  MENU_DATA.forEach(item => {
+  $('menuEmpty').style.display = items.length ? 'none' : 'block';
+
+  const myCart = cart[d.dateKey] || (cart[d.dateKey] = {});
+
+  items.forEach(item => {
+    const qty = Number(myCart[item.id] || 0);
     const card = document.createElement('div');
     card.className = 'menu-card';
     card.innerHTML = `
-      <div class="img-wrap"><img src="${item.img}" alt="${item.name}" loading="lazy"></div>
-      <div class="label">${item.name}</div>
-      <div class="price">$${item.price.toFixed(2)}</div>
-      <div class="desc">${item.desc}</div>
+      <div class="img-wrap"><img src="${escapeAttr(item.img || '')}" alt="${escapeAttr(item.name)}" loading="lazy"></div>
+      <span class="name">${escapeHtml(item.name)}</span>
+      <span class="price">${money(item.price)}</span>
+      <div class="desc">${escapeHtml(item.desc || '')}</div>
       <div class="qty-control">
-        <button class="qty-btn" onclick="changeQty('${item.id}', -1)">−</button>
-        <input class="qty-input" type="number" id="qty-${item.id}" min="0" value="0" readonly>
-        <button class="qty-btn" onclick="changeQty('${item.id}', 1)">+</button>
-      </div>
-      <button class="add-btn" onclick="addToCart('${item.id}')">Add to Cart</button>
-    `;
+        <button type="button" class="qty-btn" data-act="dec" ${st.closed || qty === 0 ? 'disabled' : ''}>−</button>
+        <input class="qty-input" value="${qty}" readonly aria-label="Quantity">
+        <button type="button" class="qty-btn" data-act="inc" ${st.closed ? 'disabled' : ''}>+</button>
+      </div>`;
+    card.querySelector('[data-act="inc"]').onclick = () => changeQty(item.id, +1);
+    card.querySelector('[data-act="dec"]').onclick = () => changeQty(item.id, -1);
     grid.appendChild(card);
   });
-  updateCartDisplay();
+
+  renderCart();
+  updateSubmitState();
 }
 
-// Change quantity
-function changeQty(id, delta) {
-  let prev = parseInt(document.getElementById(`qty-${id}`).value) || 0;
-  let newQ = Math.max(0, prev + delta);
-  document.getElementById(`qty-${id}`).value = newQ;
-  cart[id] = newQ;
-  updateCartDisplay();
+function dt(d) { return d instanceof Date ? d : new Date(d); }
+
+function changeQty(itemId, delta) {
+  const d = currentDay();
+  const myCart = cart[d.dateKey] || (cart[d.dateKey] = {});
+  let next = Math.max(0, Number(myCart[itemId] || 0) + delta);
+  if (next > 20) { next = 20; showToast('Maximum 20 per dish', 'info'); }
+  if (next === 0) delete myCart[itemId]; else myCart[itemId] = next;
+  saveCart();
+  renderDay();
+  renderDayStrip();
 }
 
-// Add to cart
-function addToCart(id) {
-  let input = document.getElementById(`qty-${id}`);
-  let qty = parseInt(input.value) || 0;
-  if (qty === 0) {
-    // find first with qty>0 and decrement? Actually just set to 1
-    qty = 1;
-  } else {
-    qty = parseInt(input.value) + 1;
-  }
-  input.value = qty;
-  cart[id] = qty;
-  updateCartDisplay();
+function cartTotals() {
+  const d = currentDay();
+  if (!d) return { count: 0, total: 0, lines: [] };
+  const myCart = cart[d.dateKey] || {};
+  // Only dishes actually offered for this day (available, not expired, on the day)
+  const offered = new Map(dayItems().map(m => [m.id, m]));
+  let count = 0, total = 0;
+  const lines = [];
+  Object.entries(myCart).forEach(([id, qty]) => {
+    const item = offered.get(id);
+    const n = Math.min(20, Math.floor(Number(qty) || 0));
+    if (!item || n <= 0) return;
+    count += n;
+    total += Number(item.price) * n;
+    lines.push({ item, qty: n });
+  });
+  return { count, total, lines };
 }
 
-// Update cart display
-function updateCartDisplay() {
-  const cartSection = document.getElementById('cart');
-  const countEl = document.getElementById('cartItemCount');
-  const itemsEl = document.getElementById('cartItems');
-  const totalEl = document.getElementById('cartTotal');
-  let total = 0; let count = 0; let html = '';
-  for (const [id, qty] of Object.entries(cart)) {
-    if (qty <= 0) continue;
-    const item = MENU_DATA.find(i => i.id === id);
-    if (!item) continue;
-    const subtotal = item.price * qty;
-    total += subtotal;
-    count += qty;
-    html += `<div class="cart-item"><span>${item.name} × ${qty}</span><span>$${subtotal.toFixed(2)}</span></div>`;
-  }
-  countEl.textContent = count;
-  itemsEl.innerHTML = html || '<em>Empty</em>';
-  totalEl.textContent = `Total: $${total.toFixed(2)}`;
-  cartSection.style.display = count > 0 ? 'block' : 'none';
-  document.getElementById('checkoutBtn').disabled = count === 0;
+function renderCart() {
+  const d = currentDay();
+  const { count, total, lines } = cartTotals();
+  $('cart').style.display = count ? 'block' : 'none';
+  $('cartDay').textContent = SU.fmtDate(d.date);
+  $('cartItems').innerHTML = lines.map(l =>
+    `<div class="cart-item"><span>${escapeHtml(l.item.name)} × ${l.qty}</span><span>${money(l.item.price * l.qty)}</span></div>`
+  ).join('');
+  $('cartTotal').textContent = 'Total: ' + money(total);
 }
 
-// Submit handler
-async function handleSubmit(e) {
+function updateSubmitState() {
+  const d = currentDay();
+  const st = d ? SU.stateForDate(d.date, schedule, new Date()) : { closed: true, reason: 'No day selected' };
+  const { count } = cartTotals();
+  const btn = $('submitBtn');
+  if (st.closed) { btn.disabled = true; btn.textContent = '⏰ Ordering closed for this day'; }
+  else if (!count) { btn.disabled = true; btn.textContent = 'Add dishes first'; }
+  else { btn.disabled = false; btn.textContent = `Submit order — ${money(cartTotals().total)}`; }
+}
+
+/* ---------------- escaping ---------------- */
+function escapeHtml(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function escapeAttr(s) { return escapeHtml(s); }
+
+/* ---------------- submit ---------------- */
+$('orderForm').addEventListener('submit', async (e) => {
   e.preventDefault();
-  const parentName = document.getElementById('parentName').value.trim();
-  const studentName = document.getElementById('studentName').value.trim();
-  const studentClass = document.getElementById('studentClass').value.trim();
-  const remarks = document.getElementById('remarks').value.trim();
+  const d = currentDay();
+  const st = SU.stateForDate(d.date, schedule, new Date());
+  if (st.closed) { showToast('Ordering is closed for ' + SU.fmtDate(d.date), 'error'); return; }
 
-  if (!parentName || !studentName) { alert('Please fill in parent and student names.'); return; }
+  const studentName = $('studentName').value.trim();
+  const studentClass = $('studentClass').value.trim();
+  const parentName = $('parentName').value.trim();
+  const remarks = $('remarks').value.trim();
 
-  // Build order object
-  const items = [];
-  for (const [id, qty] of Object.entries(cart)) {
-    if (qty > 0) {
-      const item = MENU_DATA.find(i => i.id === id);
-      if (item) items.push({ id: item.id, name: item.name, price: item.price, qty });
-    }
-  }
-  if (items.length === 0) { alert('Please add at least one item to your cart.'); return; }
+  if (!studentName || !parentName) { showToast('Please fill in student and parent names', 'error'); return; }
+
+  const { lines, total, count } = cartTotals();
+  if (!count) { showToast('Add at least one dish', 'error'); return; }
+
+  const serveMidnight = new Date(d.dateKey).setHours(0, 0, 0, 0);
+  const deadlineMs = Math.floor(SU.stateForDate(new Date(d.dateKey), schedule, new Date()).deadlineMs);
+  const orderSecret = crypto.randomUUID();
 
   const order = {
-    id: 'ORD-' + Date.now(), // demo order ID
+    id: 'ORD-' + Date.now(),      // human order number (also used by WhatsApp message)
+    day: d.key,
+    serveDate: d.dateKey,
     timestamp: new Date().toISOString(),
-    parentName, studentName, studentClass,
-    items, total: total, // total from updateCartDisplay
-    remarks,
-    status: 'pending'
+    parentName, studentName, studentClass, remarks,
+    items: lines.map(l => ({ id: l.item.id, name: l.item.name, price: Number(l.item.price), qty: l.qty })),
+    total,
+    status: 'pending',
+    paymentStatus: 'unpaid',
+    // Server-side cutoff enforcement fields (validated by Firestore rules):
+    secret: orderSecret,
+    serveMidnight,
+    deadlineMs,
+    docId: fb ? null : ('LOCAL-' + Date.now()) // filled by addOrder when Firebase is live
   };
 
-  // Demo mode: store in localStorage, show success
-  if (CONFIG.DEMO_MODE || !CONFIG.API_URL) {
-    let orders = JSON.parse(localStorage.getItem('sjk6Orders') || '[]');
-    orders.unshift(order);
-    localStorage.setItem('sjk6Orders', JSON.stringify(orders));
-    showOrderMessage('Order submitted! Order #' + order.id + '. Please WhatsApp +60 11-3327-2001 to confirm payment.', 'success');
-    resetForm();
-    return true;
-  }
+  const btn = $('submitBtn');
+  btn.disabled = true; btn.textContent = 'Submitting…';
 
-  // Live mode: submit via hidden form POST
-  const form = document.createElement('form');
-  form.method = 'POST';
-  form.action = CONFIG.API_URL + '?action=order';
-  form.target = 'orderIframe';
-  // hidden inputs
-  const hiddenKeys = ['parentName','studentName','studentClass','remarks','total','orderId'];
-  // actually need to serialize items as JSON strings
-  const itemsJson = JSON.stringify(items);
-  const inputs = [
-    {name:'parentName',value:parentName},
-    {name:'studentName',value:studentName},
-    {name:'studentClass',value:studentClass},
-    {name:'remarks',value:remarks},
-    {name:'items',value:itemsJson},
-    {name:'orderId',value:order.id}
-  ];
-  inputs.forEach(i => { const ih = document.createElement('input'); ih.type='hidden'; ih.name=i.name; ih.value=i.value; form.appendChild(ih); });
-  const iframe = document.getElementById('orderIframe') || (()=>{const el=document.createElement('iframe'); el.name='orderIframe'; el.style.display='none'; document.body.appendChild(el); return el;})();
-  form.target = 'orderIframe';
-  form.submit();
-  showOrderMessage('Order submitted! Order #' + order.id + '. Please WhatsApp +60 11-3327-2001 to confirm payment.', 'success');
-  resetForm();
-  return false;
-}
-
-function showOrderMessage(msg, type) {
-  const el = document.getElementById('orderMsg');
-  el.textContent = msg;
-  el.style.color = type==='success'?'var(--primary)':'var(--accent)';
-}
-
-function resetForm() {
-  document.getElementById('orderForm').reset();
-  // reset cart quantities
-  MENU_DATA.forEach(item => {
-    const input = document.getElementById(`qty-${item.id}`);
-    if (input) { input.value = 0; cart[item.id] = 0; }
-  });
-  updateCartDisplay();
-  document.getElementById('cart').style.display = 'none';
-}
-
-// Init on load
-window.addEventListener('load', () => {
-  modeIndicator();
-  renderMenu();
-  updateCartDisplay();
-  // try to restore cart from localStorage if demo
-  if (CONFIG.DEMO_MODE || !CONFIG.API_URL) {
-    const saved = JSON.parse(localStorage.getItem('sjk6Orders') || '[]');
-    if (saved.length) {
-      // could display last order summary; omitted for brevity
+  try {
+    if (fb) {
+      order.docId = await fb.addOrder(order);
+    } else {
+      const local = JSON.parse(localStorage.getItem('sjk6Orders') || '[]');
+      local.unshift(order);
+      localStorage.setItem('sjk6Orders', JSON.stringify(local));
     }
+
+    myOrders.unshift({ ...order, wa: buildWhatsAppUrl(order) });
+    saveHistory();
+    renderHistory();
+
+    // clear this day's cart
+    delete cart[d.dateKey];
+    saveCart();
+
+    showToast('✅ Order placed for ' + SU.fmtDate(d.date) + '.', 'success');
+
+    // Show a real link instead of window.open() after an await — pop-up
+    // blockers reject window.open() once the click gesture has expired.
+    const box = $('orderDone');
+    box.innerHTML = '';
+    const msg = document.createElement('div');
+    msg.textContent = `Order ${order.id} confirmed for ${SU.fmtDate(d.date)}. Optional: send a WhatsApp confirmation to the canteen.`;
+    const link = document.createElement('a');
+    link.href = buildWhatsAppUrl(order);
+    link.target = '_blank';
+    link.rel = 'noopener';
+    link.textContent = '📲 Send confirmation on WhatsApp';
+    link.className = 'btn';
+    link.style.cssText = 'display:inline-block;margin-top:.5rem;';
+    box.appendChild(msg);
+    box.appendChild(link);
+    box.style.display = 'block';
+    box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+    renderDayStrip();
+    renderDay();
+  } catch (err) {
+    showToast('Could not submit: ' + err.message, 'error');
+  } finally {
+    btn.disabled = false;
+    updateSubmitState();
   }
 });
-</script>
 
+function buildWhatsAppUrl(order) {
+  const phone = (schedule.canteenWhatsApp || '601133272001').replace(/\D/g, '');
+  const lines = order.items.map(i => `• ${i.name} x${i.qty}`).join('\n');
+  const text = `Hi SJK6 Canteen, I placed order ${order.id}\n` +
+    `Day: ${order.serveDate}\n` +
+    `Student: ${order.studentName}${order.studentClass ? ' (' + order.studentClass + ')' : ''}\n` +
+    `Parent: ${order.parentName}\n\n${lines}\n\nTotal: $${Number(order.total).toFixed(2)}`;
+  return 'https://wa.me/' + phone + '?text=' + encodeURIComponent(text);
+}
+
+/* ---------------- history ---------------- */
+function cancelEligible(o) {
+  if (!o.docId || !o.secret || o.status === 'cancelled') return false;
+  const st = SU.stateForDate(new Date(o.serveDate), schedule, new Date());
+  return !st.closed;
+}
+
+function renderHistory() {
+  const sec = $('myorders');
+  if (!myOrders.length) { sec.style.display = 'none'; return; }
+  sec.style.display = 'block';
+  $('myOrdersList').innerHTML = myOrders.slice(0, 8).map(o => `
+    <div class="row">
+      <span><strong>${escapeHtml(o.serveDate || '')}</strong> — ${o.items.length} item${o.items.length > 1 ? 's' : ''}, ${money(o.total)} ${o.status === 'cancelled' ? '<span style="color:red;">(cancelled)</span>' : ''}</span>
+      <span>${o.wa ? `<a href="${o.wa}" target="_blank" rel="noopener">WhatsApp</a>` : ''} ${cancelEligible(o) ? `<button class="btn danger cancel-btn" data-id="${esc(o.docId)}" data-secret="${esc(o.secret)}">Cancel</button>` : ''}</span>
+    </div>`).join('');
+}
+
+$('myOrdersList').addEventListener('click', async (e) => {
+  const btn = e.target.closest('.cancel-btn');
+  if (!btn) return;
+  const id = btn.dataset.id, secret = btn.dataset.secret;
+  if (!confirm('Cancel this order? The kitchen will not prepare it.')) return;
+  btn.disabled = true; btn.textContent = '…';
+  try {
+    await fb.cancelOrder(id, secret);
+    const o = myOrders.find(x => x.docId === id || x.id === id);
+    if (o) o.status = 'cancelled';
+    saveHistory();
+    renderHistory();
+    showToast('Order cancelled', 'success');
+  } catch (err) {
+    btn.disabled = false; btn.textContent = 'Cancel';
+    showToast('Cancel failed: ' + err.message, 'error');
+  }
+});
+
+/* ---------------- student autocomplete ---------------- */
+function renderStudentOptions() {
+  const dl = $('studentList');
+  dl.innerHTML = studentsState
+    .filter(s => s.active !== false)
+    .map(s => `<option value="${escapeAttr(s.name)}">${escapeHtml(s.class || '')}</option>`)
+    .join('');
+}
+
+$('studentName').addEventListener('input', () => {
+  const v = $('studentName').value.trim().toLowerCase();
+  if (!v) return;
+  const hit = studentsState.find(s => String(s.name || '').toLowerCase() === v);
+  if (hit && hit.class && !$('studentClass').value) $('studentClass').value = hit.class;
+});
+
+/* ---------------- init ---------------- */
+(async function init() {
+  loadLocal();
+  buildDays();
+  renderDay();
+  renderHistory();
+
+  // Re-check cutoffs every 30s so a day flips to "closed" while the page is
+  // open, and the day strip rolls over at midnight / next week.
+  setInterval(() => {
+    const prev = selectedKey;
+    buildDays();
+    if (selectedKey !== prev) hideOrderDone();
+    renderDay();
+  }, 30000);
+
+  const configured = window.FIREBASE_ENABLED && window.FIREBASE_CONFIG && window.FIREBASE_CONFIG.apiKey;
+  if (!configured) {
+    $('notice').className = 'notice warn';
+    $('notice').style.display = 'block';
+    $('notice').textContent = 'Demo mode — Firebase is not configured, orders are saved in this browser only.';
+    menuState = (window.MENU_DATA || []).map(m => ({ ...m, days: m.days || ['mon','tue','wed','thu','fri'] }));
+    renderDay();
+    return;
+  }
+
+  try {
+    const mod = await import('./firebase-init.js');
+    fb = mod;
+  } catch (err) {
+    $('notice').className = 'notice warn';
+    $('notice').style.display = 'block';
+    $('notice').textContent = 'Could not load Firebase: ' + err.message;
+    return;
+  }
+
+  fb.watchMenu(list => {
+    menuState = list;
+    if (!list.length) {
+      $('notice').className = 'notice warn';
+      $('notice').style.display = 'block';
+      $('notice').innerHTML = 'Menu not set up yet. Ask the canteen admin to add dishes in <a href="admin.html">Admin → Menu</a>.';
+    } else {
+      $('notice').style.display = 'none';
+    }
+    renderDay();
+  }, e => showToast('Menu error: ' + e.message, 'error'));
+
+  fb.watchStudents(list => { studentsState = list; renderStudentOptions(); },
+    () => {}); // roster is optional
+
+  fb.watchSchedule(cfg => {
+    schedule = Object.assign({ cutoffTime: '09:00', daysBefore: 0, closedDates: [], orderingPaused: false }, cfg || {});
+    buildDays();
+    renderDay();
+    // Update footer WhatsApp link from config
+    const waLink = document.querySelector('footer a[href^="https://wa.me"]');
+    if (waLink) waLink.href = 'https://wa.me/' + (schedule.canteenWhatsApp || '601133272001').replace(/\D/g, '');
+  }, e => showToast('Schedule error: ' + e.message, 'error'));
+
+  // PWA service worker
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+})();
+</script>
 </body>
 </html>
