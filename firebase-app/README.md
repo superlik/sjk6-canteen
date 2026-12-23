@@ -9,6 +9,8 @@ A per-day canteen ordering system for SJK6:
 - `schedule-util.js` — shared school-day / cutoff / holiday helpers
 - `firestore.rules` — Firestore security rules
 - `storage.rules` — Cloud Storage security rules (menu photos)
+- `manifest.json` / `sw.js` — PWA for offline use
+- `.nojekyll` — keeps GitHub Pages from running Jekyll
 - `menu-data.js` (in the parent folder) — default menu used by **Seed default menu**
 
 ## How the per-day model works
@@ -22,8 +24,13 @@ A per-day canteen ordering system for SJK6:
 - Each day has its own automatic **order cutoff** (e.g. "1 day before, 09:00"). After the
   cutoff passes, that day becomes **closed** on the parent page and the submit button is
   disabled. The admin can also pause all ordering and add holidays / no-canteen dates.
+- **Server-side cutoff enforcement:** Firestore rules recompute the deadline from
+  `schedule.cutoffMinutes` + `daysBefore` and reject any order placed after it, so a wrong
+  device clock cannot bypass the cutoff.
 - Dishes can be marked unavailable or given an expiry date; unavailable/expired dishes are
   hidden from parents and never counted in their cart.
+- **Parents can cancel an order** before its cutoff from the order history (click Cancel).
+  Admin can revert/cancel any order anytime.
 - The admin **Kitchen** tab totals dishes for confirmed/collected orders, per day, with a
   per-class packing list and a print-friendly sheet.
 
@@ -50,9 +57,12 @@ A per-day canteen ordering system for SJK6:
 1. **Build → Authentication → Get started**.
 2. Under **Sign-in method**, enable **Email/Password**.
 3. **Users → Add user** — this email/password is the admin login for `admin.html`.
-4. Enable **Cloud Storage** (needed for photo uploads).
 
-### Step 4b: Grant admin access (one-time)
+### Step 4b: Enable Cloud Storage
+1. **Build → Storage → Get started**.
+2. Needed for photo uploads.
+
+### Step 4c: Grant admin access (one-time)
 Any of these works (rules accept all three):
 
 - **Email allowlist (easiest):** put your admin email(s) in `ADMIN_EMAILS` in
@@ -88,6 +98,7 @@ Fill `firebase-config.js` with your `firebaseConfig` values, set
    - **Days before the serving day** — 0 (same day), 1, or 2 days before.
    - **Pause all ordering** — disables all parent orders immediately.
    - **Holidays / no-canteen days** — add dates, click a date chip to remove it.
+   - **Canteen WhatsApp** — phone number (digits only) used for parent confirmation links.
    - Save. The status box shows the next open school day and when its cutoff closes.
 
 The parent page reads the `config/schedule` document in real time, so changes apply
@@ -100,16 +111,16 @@ as soon as its cutoff passes.
 
 | Tab | What it does |
 |-----|--------------|
-| **Orders** | Real-time orders, filter by serving day / status / payment, search by order no./name/class, edit status + payment (saved per order), CSV export, stats. |
+| **Orders** | Real-time orders, filter by serving day / status / payment, search by order no./name/class, edit status + payment (audit fields record who/when), CSV export, stats. |
 | **Kitchen** | Per-day totals to cook (confirmed/collected orders), # orders per dish, packing list grouped by class, print sheet. |
 | **Menu** | Dishes with day checkboxes, price/desc/image editing (auto-save on blur), photo upload, delete, bulk expiry/availability, seed default menu, add dish. |
-| **Students** | Optional roster powering name autocomplete on the parent page; CSV import (`name,class,parentEmail`) and template. |
-| **Settings** | Cutoff time, days-before, pause ordering, holidays. |
+| **Students** | Optional roster powering name autocomplete on the parent page. Stores only `name` + `class` — no emails (roster is public-read on Firestore). CSV import (`name,class`) and template. |
+| **Settings** | Cutoff time, days-before, pause ordering, holidays, canteen WhatsApp number. |
 
 Parent page extras: cart per serving day (persisted in `localStorage`), order history
-with a WhatsApp confirmation link per order, optional WhatsApp confirmation link shown
-after submitting (a clickable link — no pop-up blocker issues), toasts, skeleton loader,
-mobile layout and ARIA labels.
+with cancel button (while the day is still open), WhatsApp confirmation link per order,
+toasts, skeleton loader, mobile layout, ARIA labels, keyboard navigation (Enter moves
+between email/password fields), and PWA install support (works offline on the cached shell).
 
 ---
 
@@ -118,17 +129,18 @@ mobile layout and ARIA labels.
 | Collection | Doc | Fields |
 |------------|-----|--------|
 | `menu` | auto | `name, price, desc, img, available, days:['mon'..'fri'], expiresAt?` |
-| `orders` | auto | `orderNo, day, serveDate, timestamp, parentName, studentName, studentClass, remarks, items:[{id,name,price,qty}], total, status, paymentStatus, createdAt, paidAt?` |
-| `config` | `schedule` | `cutoffTime:'HH:MM', daysBefore:0|1|2, orderingPaused:boolean, closedDates:['YYYY-MM-DD']` |
-| `students` | auto | `name, class, parentEmail, active` |
+| `orders` | auto | `orderNo, day, serveDate, timestamp, parentName, studentName, studentClass, remarks, items:[{id,name,price,qty}], total, status, paymentStatus, createdAt, secret, serveMidnight, deadlineMs, paidAt?, cancelledAt?, statusBy?, paymentBy?` |
+| `config` | `schedule` | `cutoffTime:'HH:MM', daysBefore:0|1|2, cutoffMinutes, canteenWhatsApp, orderingPaused:boolean, closedDates:['YYYY-MM-DD']` |
+| `students` | auto | `name, class, active` |
 | `admins` | `<uid>` | any field (presence grants admin) |
 
 `status`: `pending` → `confirmed` → `collected` (or `cancelled`).
 `paymentStatus`: `unpaid` / `paid` / `waived`.
 
 Security summary (`firestore.rules`):
-- `menu`, `config`, `students`: public read; writes admin-only.
-- `orders`: public create with payload validation; read/update/delete admin-only.
+- `menu`, `config`: public read; writes admin-only.
+- `orders`: public create with payload validation + server-side deadline check; read/update/delete admin-only + parent cancel-by-secret while day is open.
+- `students`: public read only for docs with keys `name,class,active` (no emails exposed publicly); writes admin-only.
 - `admins`: user can read only their own doc; writes console/Admin SDK only.
 - Storage `menu-images/`: public read; admin-only image writes ≤ 5 MB.
 
@@ -163,6 +175,7 @@ downscaled to max 1200 px JPEG before upload; the download URL is saved to the d
 | Menu empty on parent page | Admin → Menu → Seed default menu (or Add dish); check dish is available and served on that day |
 | Order button disabled | Day is closed (cutoff passed / paused / holiday) or cart is empty |
 | New order missing in admin | Check the serving-day filter and other filters/search; refresh after rules changes |
+| Parent cancel disabled | Day is already closed (past cutoff) — admin can still cancel/edit |
 | Old orders show no serving date | Legacy orders predate the per-day model; they still appear under **All days** |
 
 ## Optional: migrate from Sheets

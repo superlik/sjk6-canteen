@@ -1,6 +1,7 @@
 // ------------------------------------------------------------
 // Shared Firebase initialisation + helpers (modular SDK via CDN)
 // SJK6 Canteen — per-school-day menus and orders
+// No Cloud Storage (requires Blaze); images stored in Firestore as data URLs
 // ------------------------------------------------------------
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {
@@ -10,30 +11,15 @@ import {
 import {
   getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import {
-  getStorage, ref as storageRef, uploadBytes, getDownloadURL
-} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js";
 
 const app = initializeApp(window.FIREBASE_CONFIG);
 const db = getFirestore(app);
 const auth = getAuth(app);
-const storage = getStorage(app);
 
 const menuCol = collection(db, "menu");
 const ordersCol = collection(db, "orders");
 const studentsCol = collection(db, "students");
 const scheduleDoc = doc(db, "config", "schedule");
-
-// ---- Storage (menu photos) ----
-export async function uploadMenuImage(file, itemId) {
-  if (!file) return null;
-  const safeName = String(file.name || 'photo').replace(/[^a-zA-Z0-9._-]/g, '_');
-  const path = `menu-images/${itemId}_${Date.now()}_${safeName}`;
-  const sRef = storageRef(storage, path);
-  await uploadBytes(sRef, file);
-  return await getDownloadURL(sRef);
-}
-export { storage };
 
 // ---- Menu ----
 // Each item: { name, price, desc, img, available, days:['mon',..], expiresAt }
