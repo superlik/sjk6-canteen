@@ -5,72 +5,127 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>SJK6 CANTEEN — Admin (Firebase)</title>
   <style>
-    :root { --primary:#e27d3f; --primary-dark:#bf6126; --bg:#fafafa; --text:#212121; --muted:#666; --card:#fff; --border:#e0e0e0; --status-pending:#f57c00; --status-confirmed:#1565c0; --status-collected:#2e7d32; --status-cancelled:#c62828; }
+    :root { --primary:#e27d3f; --primary-dark:#bf6126; --bg:#fafafa; --text:#212121; --muted:#666; --card:#fff; --border:#e0e0e0; --status-pending:#f57c00; --status-confirmed:#1565c0; --status-collected:#2e7d32; --status-cancelled:#c62828; --toast-bg:#333; --toast-success:#2e7d32; --toast-error:#c62828; --toast-info:#1565c0; }
     * { box-sizing:border-box; margin:0; padding:0; }
-    body { font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif; background:var(--bg); color:var(--text); }
+    body { font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif; background:var(--bg); color:var(--text); line-height:1.5; }
     a { color:var(--primary); }
-    header { background:var(--primary); color:#fff; padding:.8rem 1.5rem; }
-    header h1 { font-size:1.2rem; }
-    nav { background:var(--card); border-bottom:1px solid var(--border); }
-    nav ul { display:flex; list-style:none; gap:0; padding:.5rem; }
-    nav li { flex:1; text-align:center; padding:.5rem 0; cursor:pointer; font-weight:500; color:var(--muted); border-bottom:2px solid transparent; }
+    header { background:var(--primary); color:#fff; padding:.8rem 1rem; }
+    header h1 { font-size:1.1rem; }
+    nav { background:var(--card); border-bottom:1px solid var(--border); position:sticky; top:0; z-index:10; }
+    nav ul { display:flex; list-style:none; gap:0; padding:.5rem; overflow-x:auto; }
+    nav li { flex:1; text-align:center; padding:.5rem .25rem; cursor:pointer; font-weight:500; color:var(--muted); border-bottom:2px solid transparent; white-space:nowrap; font-size:.85rem; }
     nav li.active { color:var(--primary); border-bottom-color:var(--primary); }
     nav li:hover { background:#f5f5f5; }
-    main { max-width:1000px; margin:2rem auto; padding:0 1.5rem; }
-    .login { max-width:380px; margin:4rem auto; padding:2rem; background:var(--card); border-radius:12px; border:1px solid var(--border); }
+    main { max-width:1000px; margin:1.5rem auto; padding:0 1rem; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:1.25rem; margin-bottom:1.5rem; }
+    .login { max-width:360px; margin:4rem auto; }
     .login h2 { text-align:center; margin-bottom:1.5rem; color:var(--primary); }
-    .login label { display:block; margin-bottom:.4rem; font-weight:500; }
-    .login input { width:100%; padding:.5rem; border:1px solid var(--border); border-radius:6px; margin-bottom:.8rem; }
-    .login button { width:100%; padding:.6rem; background:var(--primary); color:#fff; border:none; border-radius:6px; font-size:.95rem; cursor:pointer; }
-    .login button:hover { background:var(--primary-dark); }
+    .login label { display:block; margin-bottom:.4rem; font-weight:500; font-size:.9rem; }
+    .login input { width:100%; padding:.6rem; border:1px solid var(--border); border-radius:6px; margin-bottom:.8rem; font-size:1rem; }
+    .login button { width:100%; padding:.7rem; background:var(--primary); color:#fff; border:none; border-radius:6px; font-size:1rem; cursor:pointer; }
+    .login button:hover:not(:disabled) { background:var(--primary-dark); }
+    .login button:disabled { opacity:.6; cursor:not-allowed; }
     .login .small { font-size:.8rem; color:var(--muted); margin-top:.5rem; text-align:center; }
-    .orders { margin-top:2rem; }
-    .orders table { width:100%; border-collapse:collapse; }
-    th, td { padding:.6rem .5rem; border-bottom:1px solid #eee; font-size:.85rem; }
-    th { background:#fafafa; color:var(--muted); font-weight:600; text-transform:uppercase; font-size:.7rem; letter-spacing:.04em; }
+    .mode-indicator { position:fixed; bottom:1rem; right:1rem; padding:.4rem .8rem; border-radius:20px; font-size:.7rem; font-weight:600; z-index:100; }
+    .mode-indicator.live { background:#e8f5e9; color:#2e7d32; }
+    .mode-indicator.demo { background:#fff3e0; color:#f57c00; }
+    .orders { margin-top:1rem; }
+    .orders table { width:100%; border-collapse:collapse; font-size:.8rem; }
+    th, td { padding:.5rem .4rem; border-bottom:1px solid #eee; }
+    th { background:#fafafa; color:var(--muted); font-weight:600; text-transform:uppercase; font-size:.65rem; letter-spacing:.04em; text-align:left; }
     tr:hover { background:#fafafa; }
-    .status-badge { padding:.1rem .4rem; border-radius:10px; font-size:.7rem; font-weight:600; }
+    .status-badge { padding:.1rem .4rem; border-radius:10px; font-size:.65rem; font-weight:600; display:inline-block; }
     .status-pending { background:#fff3e0; color:#f57c00; }
     .status-confirmed { background:#e3f2fd; color:#1565c0; }
     .status-collected { background:#e8f5e9; color:#2e7d32; }
     .status-cancelled { background:#ffebee; color:#c62828; }
-    .menu-editor { margin-top:2rem; }
-    .menu-row { display:flex; gap:.75rem; align-items:center; padding:.5rem 0; border-bottom:1px solid #eee; }
-    .menu-row img { width:48px; height:48px; object-fit:cover; border-radius:6px; }
-    .menu-row .name { font-weight:500; min-width:140px; }
-    .menu-row .price { color:var(--primary); font-weight:600; min-width:70px; text-align:right; }
-    .menu-row .available { font-size:.8rem; color:var(--muted); white-space:nowrap; }
-    .menu-row input, .menu-row select { padding:.3rem; border:1px solid var(--border); border-radius:4px; font-size:.85rem; width:140px; }
-    .menu-row .del { background:transparent; border:none; color:var(--status-cancelled); cursor:pointer; }
-    .add-form { margin-top:1.5rem; }
-    .add-form .row { display:flex; gap:.5rem; margin-bottom:.5rem; }
-    .add-form input, .add-form textarea { width:100%; padding:.4rem; border:1px solid var(--border); border-radius:6px; font-size:.85rem; }
-    .add-form textarea { min-height:60px; }
-    .saved { color:var(--primary-dark); font-weight:600; margin-top:.5rem; }
-    .error-msg { color:var(--status-cancelled); margin-top:.5rem; }
+    .menu-row { display:grid; grid-template-columns: 56px 1fr; gap:.75rem; align-items:start; padding:.75rem 0; border-bottom:1px solid #eee; }
+    .menu-row img { width:56px; height:56px; object-fit:cover; border-radius:6px; }
+    .menu-row .fields { display:grid; gap:.4rem; }
+    .menu-row .field-row { display:grid; grid-template-columns: 1fr 1fr; gap:.4rem; }
+    .menu-row .field-row.single { grid-template-columns: 1fr; }
+    .menu-row label { display:flex; flex-direction:column; gap:.2rem; font-size:.75rem; font-weight:500; color:var(--muted); }
+    .menu-row input, .menu-row select { padding:.4rem .5rem; border:1px solid var(--border); border-radius:6px; font-size:.85rem; background:#fff; }
+    .menu-row input:focus, .menu-row select:focus { outline:none; border-color:var(--primary); box-shadow:0 0 0 2px rgba(226,125,63,.2); }
+    .menu-row input.invalid, .menu-row select.invalid { border-color:var(--status-cancelled); }
+    .menu-row .btn-icon { background:transparent; border:none; cursor:pointer; padding:.25rem; font-size:1.1rem; line-height:1; }
+    .menu-row .btn-icon:hover { opacity:.7; }
+    .menu-row .btn-icon:disabled { opacity:.4; cursor:not-allowed; }
+    .add-form { margin-top:1.5rem; padding-top:1rem; border-top:1px solid var(--border); }
+    .add-form .row { display:grid; grid-template-columns: 1fr 1fr; gap:.5rem; margin-bottom:.5rem; }
+    .add-form .row.single { grid-template-columns: 1fr; }
+    .add-form label { display:flex; flex-direction:column; gap:.2rem; font-size:.75rem; font-weight:500; color:var(--muted); }
+    .add-form input, .add-form textarea { width:100%; padding:.5rem; border:1px solid var(--border); border-radius:6px; font-size:.9rem; background:#fff; }
+    .add-form input:focus, .add-form textarea:focus { outline:none; border-color:var(--primary); box-shadow:0 0 0 2px rgba(226,125,63,.2); }
+    .add-form input.invalid { border-color:var(--status-cancelled); }
+    .add-form button { width:100%; padding:.6rem; background:var(--primary); color:#fff; border:none; border-radius:6px; font-size:.95rem; cursor:pointer; }
+    .add-form button:hover:not(:disabled) { background:var(--primary-dark); }
+    .add-form button:disabled { opacity:.6; cursor:not-allowed; }
+    .saved { color:var(--primary-dark); font-weight:600; margin-top:.5rem; font-size:.85rem; }
+    .error-msg { color:var(--status-cancelled); margin-top:.5rem; font-size:.85rem; }
 
     /* Bulk actions toolbar */
-    .bulk-bar { display:flex; gap:.5rem; flex-wrap:wrap; margin-bottom:1rem; padding:.75rem; background:#f5f5f5; border-radius:8px; border:1px solid var(--border); }
-    .bulk-bar select { padding:.4rem; border:1px solid var(--border); border-radius:4px; font-size:.85rem; }
-    .bulk-bar button { padding:.4rem .75rem; background:var(--primary); color:#fff; border:none; border-radius:4px; cursor:pointer; font-size:.85rem; }
+    .bulk-bar { display:flex; gap:.4rem; flex-wrap:wrap; margin-bottom:1rem; padding:.75rem; background:#f5f5f5; border-radius:8px; border:1px solid var(--border); }
+    .bulk-bar select { padding:.4rem .5rem; border:1px solid var(--border); border-radius:6px; font-size:.8rem; background:#fff; }
+    .bulk-bar button { padding:.4rem .7rem; background:var(--primary); color:#fff; border:none; border-radius:6px; cursor:pointer; font-size:.8rem; white-space:nowrap; }
     .bulk-bar button.secondary { background:#666; }
     .bulk-bar button.danger { background:var(--status-cancelled); }
-    .bulk-bar button:hover { opacity:.9; }
     .bulk-bar button.preset { background:#fff; border:1px solid var(--border); color:var(--text); }
+    .bulk-bar button:hover:not(:disabled) { opacity:.9; }
+    .bulk-bar button:disabled { opacity:.5; cursor:not-allowed; }
 
-    .menu-row .expiry { font-size:.75rem; color:var(--muted); min-width:120px; }
+    .menu-row .expiry { font-size:.7rem; color:var(--muted); min-width:100px; }
     .menu-row .expiry.expired { color:var(--status-cancelled); font-weight:600; }
     .menu-row .expiry.soon { color:var(--status-pending); font-weight:600; }
 
     /* Settings tab */
-    .settings { margin-top:1rem; }
+    .settings { margin-top:.5rem; }
     .settings .row { display:flex; gap:.5rem; align-items:center; flex-wrap:wrap; margin-bottom:.8rem; }
-    .settings label { font-weight:500; white-space:nowrap; }
-    .settings input[type="datetime-local"] { padding:.4rem; border:1px solid var(--border); border-radius:6px; font-size:.9rem; }
+    .settings label { font-weight:500; white-space:nowrap; font-size:.85rem; }
+    .settings input[type="datetime-local"] { padding:.5rem; border:1px solid var(--border); border-radius:6px; font-size:.9rem; flex:1; min-width:200px; }
     .settings .status { padding:.75rem; border-radius:8px; margin-bottom:1rem; border:1px solid var(--border); }
     .settings .open { background:#e8f5e9; border-color:#c8e6c9; color:#2e7d32; }
     .settings .closed { background:#ffebee; border-color:#ef9a9a; color:#c62828; }
-    .settings p.hint { font-size:.85rem; color:var(--muted); margin-top:.25rem; }
+    .settings p.hint { font-size:.8rem; color:var(--muted); margin-top:.25rem; }
+
+    /* Toast notifications */
+    #toastContainer { position:fixed; bottom:1rem; left:1rem; right:1rem; z-index:1000; display:flex; flex-direction:column; gap:.5rem; pointer-events:none; }
+    .toast { padding:.75rem 1rem; border-radius:8px; background:var(--toast-bg); color:#fff; font-size:.85rem; box-shadow:0 4px 12px rgba(0,0,0,.15); animation:slideIn .3s ease; display:flex; align-items:center; gap:.75rem; pointer-events:auto; max-width:100%; }
+    .toast.success { background:var(--toast-success); }
+    .toast.error { background:var(--toast-error); }
+    .toast.info { background:var(--toast-info); }
+    .toast .msg { flex:1; }
+    .toast .close { background:transparent; border:none; color:#fff; font-size:1.2rem; line-height:1; cursor:pointer; opacity:.7; padding:0 .25rem; }
+    .toast .close:hover { opacity:1; }
+    @keyframes slideIn { from { opacity:0; transform:translateY(20px); } to { opacity:1; transform:translateY(0); } }
+    @media (min-width: 600px) { #toastContainer { left:auto; right:1rem; bottom:1rem; width:360px; } }
+
+    /* Skeleton loading */
+    .skeleton { background:linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%); background-size:200% 100%; animation:shimmer 1.5s infinite; border-radius:6px; }
+    @keyframes shimmer { 0% { background-position:200% 0; } 100% { background-position:-200% 0; } }
+    .skeleton-text { height:1rem; margin-bottom:.5rem; }
+    .skeleton-text.short { width:60%; }
+    .skeleton-text.med { width:80%; }
+    .skeleton-text.long { width:100%; }
+    .skeleton-img { width:56px; height:56px; border-radius:6px; }
+    .skeleton-badge { width:60px; height:20px; border-radius:10px; }
+
+    /* Responsive */
+    @media (max-width: 640px) {
+      header { padding:.6rem .75rem; }
+      header h1 { font-size:1rem; }
+      nav li { padding:.4rem .15rem; font-size:.75rem; }
+      main { padding:0 .75rem; margin:1rem auto; }
+      .card { padding:1rem; }
+      .menu-row { grid-template-columns: 48px 1fr; gap:.5rem; }
+      .menu-row img { width:48px; height:48px; }
+      .menu-row .field-row { grid-template-columns: 1fr; }
+      .add-form .row { grid-template-columns: 1fr; }
+      .bulk-bar { justify-content:stretch; }
+      .bulk-bar button { flex:1; text-align:center; }
+      .orders table { display:block; overflow-x:auto; }
+      .kitchen-table { display:block; overflow-x:auto; }
+    }
   </style>
 </head>
 <body>
@@ -80,14 +135,17 @@
   <small>Admin — Orders & Menu & Settings</small>
 </header>
 
+<!-- TOAST CONTAINER -->
+<div id="toastContainer" aria-live="polite"></div>
+
 <!-- LOGIN SCREEN -->
 <div id="loginScreen">
-  <div class="login">
+  <div class="card login">
     <h2>Admin Login</h2>
     <label for="email">Email</label>
-    <input type="email" id="email" placeholder="admin@example.com">
+    <input type="email" id="email" placeholder="admin@example.com" autocomplete="email" required>
     <label for="password">Password</label>
-    <input type="password" id="password" placeholder="••••••••">
+    <input type="password" id="password" placeholder="••••••••" autocomplete="current-password" required>
     <button type="button" id="loginBtn">Login</button>
     <div id="loginMsg" class="small"></div>
   </div>
@@ -96,39 +154,39 @@
 <!-- APP SCREEN (hidden until login) -->
 <div id="appScreen" style="display:none;">
   <div class="mode-indicator demo" id="modeInd"></div>
-  <nav>
+  <nav role="tablist" aria-label="Admin sections">
     <ul>
-      <li class="active" id="tabOrdersBtn">Orders</li>
-      <li id="tabMenuBtn">Menu</li>
-      <li id="tabKitchenBtn">Kitchen</li>
-      <li id="tabSettingsBtn">Settings</li>
+      <li class="active" id="tabOrdersBtn" role="tab" aria-selected="true">Orders</li>
+      <li id="tabMenuBtn" role="tab" aria-selected="false">Menu</li>
+      <li id="tabKitchenBtn" role="tab" aria-selected="false">Kitchen</li>
+      <li id="tabSettingsBtn" role="tab" aria-selected="false">Settings</li>
     </ul>
   </nav>
 
   <main>
 
     <!-- Orders tab -->
-    <section id="tabOrders" class="card" style="display:block;">
+    <section id="tabOrders" class="card" role="tabpanel" aria-labelledby="tabOrdersBtn" style="display:block;">
       <h2>Orders</h2>
       <div style="overflow-x:auto;">
         <table>
           <thead><tr>
-            <th>Time</th><th>Order #</th><th>Parent</th><th>Student</th><th>Class</th><th>Items</th><th>Total</th><th>Status</th><th>Action</th>
+            <th scope="col">Time</th><th scope="col">Order #</th><th scope="col">Parent</th><th scope="col">Student</th><th scope="col">Class</th><th scope="col">Items</th><th scope="col">Total</th><th scope="col">Status</th><th scope="col">Action</th>
           </tr></thead>
           <tbody id="ordersBody"></tbody>
         </table>
       </div>
-      <p id="ordersEmpty" style="color:var(--muted);">No orders yet.</p>
+      <p id="ordersEmpty" style="color:var(--muted); text-align:center; padding:1rem;">No orders yet.</p>
     </section>
 
     <!-- Kitchen tab -->
-    <section id="tabKitchen" class="card" style="display:none;">
+    <section id="tabKitchen" class="card" role="tabpanel" aria-labelledby="tabKitchenBtn" style="display:none;">
       <h2>Kitchen Totals</h2>
-      <p>Items from confirmed & collected orders (paid):</p>
-      <div id="kitchenTotals" style="overflow-x:auto;">
+      <p style="color:var(--muted); margin-bottom:1rem;">Items from confirmed &amp; collected orders (paid):</p>
+      <div style="overflow-x:auto;">
         <table class="kitchen-table">
           <thead><tr>
-            <th>Item</th><th>Qty Ordered (Paid)</th><th># Orders</th>
+            <th scope="col">Item</th><th scope="col">Qty Ordered (Paid)</th><th scope="col"># Orders</th>
           </tr></thead>
           <tbody id="kitchenBody"></tbody>
         </table>
@@ -137,44 +195,46 @@
     </section>
 
     <!-- Menu tab -->
-    <section id="tabMenu" class="card" style="display:none;">
+    <section id="tabMenu" class="card" role="tabpanel" aria-labelledby="tabMenuBtn" style="display:none;">
       <h2>Edit Menu</h2>
 
       <!-- Bulk actions toolbar -->
-      <div class="bulk-bar">
-        <label style="align-self:center;">Expiry:</label>
-        <select id="bulkExpirySelect">
+      <div class="bulk-bar" role="toolbar" aria-label="Bulk expiry actions">
+        <label style="align-self:center; font-size:.8rem; font-weight:500; color:var(--muted);">Expiry:</label>
+        <select id="bulkExpirySelect" aria-label="Expiry preset">
           <option value="none">None (no expiry)</option>
           <option value="friday">Next Friday</option>
           <option value="saturday">Next Saturday</option>
           <option value="week">1 week from now</option>
           <option value="custom">Custom date…</option>
         </select>
-        <input type="date" id="bulkExpiryCustom" style="display:none; width:160px;">
+        <input type="date" id="bulkExpiryCustom" style="display:none; width:160px;" aria-label="Custom expiry date">
         <button type="button" id="bulkSetExpiryBtn">Apply to selected</button>
         <button type="button" id="bulkClearExpiryBtn" class="secondary">Clear expiries</button>
         <button type="button" id="bulkUnavailableBtn" class="danger">Set all unavailable</button>
       </div>
 
-      <div id="menuList"></div>
-      <button id="seedMenuBtn" style="width:100%;padding:.6rem;background:var(--primary);color:#fff;border:none;border-radius:6px;cursor:pointer;margin-bottom:1rem;">Seed default menu</button>
+      <div id="menuList" aria-live="polite"></div>
+      <button type="button" id="seedMenuBtn" style="width:100%;padding:.6rem;background:var(--primary);color:#fff;border:none;border-radius:6px;cursor:pointer;margin-bottom:1rem;">Seed default menu</button>
       <div id="menuSaveMsg" class="saved" style="display:none;"></div>
-      <div class="add-form">
-        <div class="row"><input type="text" id="newName" placeholder="Item name"></div>
-        <div class="row"><textarea id="newDesc" placeholder="Description"></textarea></div>
-        <div class="row"><input type="number" id="newPrice" placeholder="Price" step="0.01" min="0"></div>
-        <div class="row"><input type="checkbox" id="newAvailable" checked> Available</div>
-        <button type="button" id="addMenuItemBtn" style="width:100%;padding:.5rem;background:var(--primary);color:#fff;border:none;border-radius:6px;cursor:pointer;">Add</button>
+      <div class="add-form" aria-label="Add new menu item">
+        <div class="row">
+          <label>Name<input type="text" id="newName" placeholder="Item name" required></label>
+          <label>Price<input type="number" id="newPrice" placeholder="Price" step="0.01" min="0" required></label>
+        </div>
+        <div class="row single"><label>Description<textarea id="newDesc" placeholder="Description" required></textarea></label></div>
+        <div class="row single"><label style="align-items:center; flex-direction:row; gap:.5rem; cursor:pointer;"><input type="checkbox" id="newAvailable" checked> Available</label></div>
+        <button type="button" id="addMenuItemBtn">Add item</button>
       </div>
     </section>
 
     <!-- Settings tab -->
-    <section id="tabSettings" class="card settings" style="display:none;">
+    <section id="tabSettings" class="card settings" role="tabpanel" aria-labelledby="tabSettingsBtn" style="display:none;">
       <h2>Order Deadline</h2>
       <p style="color:var(--muted); font-size:.9rem; margin-bottom:1rem;">Parents cannot place orders after this time. Leave empty to allow ordering at any time.</p>
 
       <div class="row">
-        <label>Deadline (date &amp; time):</label>
+        <label for="orderDeadlineInput">Deadline (date &amp; time):</label>
         <input type="datetime-local" id="orderDeadlineInput">
         <button type="button" id="btnSaveDeadline">Save</button>
         <button type="button" id="btnClearDeadline" class="secondary">Clear</button>
@@ -210,14 +270,22 @@ let ordersState = [];
 let menuState = [];
 let orderDeadline = null; // ISO string or null
 
+// -------- Toast System --------
+function showToast(message, type = 'info') {
+  const container = document.getElementById('toastContainer');
+  const toast = document.createElement('div');
+  toast.className = `toast ${type}`;
+  toast.innerHTML = `<span class="msg">${message}</span><button class="close" aria-label="Dismiss">&times;</button>`;
+  toast.querySelector('.close').addEventListener('click', () => toast.remove());
+  container.appendChild(toast);
+  setTimeout(() => { if (toast.parentNode) toast.remove(); }, 5000);
+  return toast;
+}
+
 // -------- Helpers --------
 function escape(s){ return String(s||'').replace(/[&<>\"']/g,c=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":"&#39;"}[c]) ); }
 function money(n){ return '$' + Number(n||0).toFixed(2); }
 
-// Format date for display
-function formatDateForInput(d){
-  return d.toISOString().slice(0,16);
-}
 function formatDateDisplay(d){
   const now = new Date();
   const diff = Math.ceil((d - now) / (1000*60*60*24));
@@ -227,15 +295,27 @@ function formatDateDisplay(d){
   return str;
 }
 
-// Get next Friday (if today is Friday already, go to the Friday after)
 function getNextFriday(){
   const now = new Date();
   const d = new Date(now);
-  const day = d.getDay(); // 0=Sun, 5=Fri
+  const day = d.getDay();
   const daysUntilFri = (5 - day + 7) % 7;
   d.setDate(d.getDate() + (daysUntilFri === 0 ? 7 : daysUntilFri));
   d.setHours(23,59,59,999);
   return d;
+}
+
+function validateMenuItem(name, desc, price){
+  const errors = [];
+  if (!name || !name.trim()) errors.push('Name is required');
+  if (!desc || !desc.trim()) errors.push('Description is required');
+  if (price === '' || price === null || isNaN(price)) errors.push('Valid price is required');
+  else if (Number(price) < 0) errors.push('Price cannot be negative');
+  return errors;
+}
+
+function setInputValid(input, valid){
+  input.classList.toggle('invalid', !valid);
 }
 
 // -------- Save helpers --------
@@ -255,7 +335,6 @@ function renderDeadlineStatus(){
   const input = document.getElementById('orderDeadlineInput');
   if (!box) return;
 
-  // sync input
   if (input){
     input.value = orderDeadline ? orderDeadline.slice(0,16) : '';
   }
@@ -279,26 +358,28 @@ function renderDeadlineStatus(){
 
 // -------- Login --------
 async function doLogin(){
+  const btn = document.getElementById('loginBtn');
   const email = document.getElementById('email').value.trim();
   const pwd = document.getElementById('password').value.trim();
   const msgEl = document.getElementById('loginMsg');
-  if (!email || !pwd) { msgEl.textContent='Enter email and password.'; return; }
-  msgEl.textContent = '';
+  if (!email || !pwd) { showToast('Enter email and password', 'error'); return; }
+  btn.disabled = true; btn.textContent = 'Signing in…';
   try {
     await firebaseInit.signIn(email, pwd);
-    msgEl.textContent = 'Logged in!';
+    showToast('Logged in successfully', 'success');
     initApp();
-  } catch(err){ msgEl.textContent = 'Login failed: ' + err.message; }
+  } catch(err){ showToast('Login failed: ' + err.message, 'error'); }
+  finally { btn.disabled = false; btn.textContent = 'Login'; }
 }
 
 // -------- Tabs --------
 function showTab(tab){
-  document.getElementById('tabOrders').style.display = tab==='orders' ? 'block' : 'none';
-  document.getElementById('tabMenu').style.display = tab==='menu' ? 'block' : 'none';
-  document.getElementById('tabKitchen').style.display = tab==='kitchen' ? 'block' : 'none';
-  document.getElementById('tabSettings').style.display = tab==='settings' ? 'block' : 'none';
-  document.querySelectorAll('nav li').forEach(li=>{
-    li.classList.toggle('active', li.id === ('tab'+tab.charAt(0).toUpperCase()+tab.slice(1)+'Btn'));
+  const tabs = { orders: 'tabOrders', menu: 'tabMenu', kitchen: 'tabKitchen', settings: 'tabSettings' };
+  Object.entries(tabs).forEach(([key, id]) => {
+    const el = document.getElementById(id);
+    const btn = document.getElementById('tab' + key.charAt(0).toUpperCase() + key.slice(1) + 'Btn');
+    if (el) el.style.display = key === tab ? 'block' : 'none';
+    if (btn) { btn.classList.toggle('active', key === tab); btn.setAttribute('aria-selected', key === tab); }
   });
   if (tab === 'settings') renderDeadlineStatus();
 }
@@ -364,19 +445,29 @@ function renderOrders(){
       <td style="max-width:240px;">${escape(items)}</td>
       <td>${money(o.total||0)}</td>
       <td><span class="status-badge ${cls}">${status}</span></td>
-      <td><select class="status-select" data-id="${o.id}" value="${escape(status)}"><option value="pending">Pending</option><option value="confirmed">Confirmed</option><option value="collected">Collected</option><option value="cancelled">Cancelled</option></select></td>
-      <td><button class="save-status" data-id="${o.id}">Save</button></td>`;
+      <td>
+        <select class="status-select" data-id="${o.id}" aria-label="Order status">
+          <option value="pending" ${status==='pending'?'selected':''}>Pending</option>
+          <option value="confirmed" ${status==='confirmed'?'selected':''}>Confirmed</option>
+          <option value="collected" ${status==='collected'?'selected':''}>Collected</option>
+          <option value="cancelled" ${status==='cancelled'?'selected':''}>Cancelled</option>
+        </select>
+      </td>
+      <td><button class="save-status btn-icon" data-id="${o.id}" aria-label="Save status">💾</button></td>`;
     body.appendChild(tr);
   });
   document.querySelectorAll('.save-status').forEach(btn=>{
-    btn.onclick = ()=>{
+    btn.addEventListener('click', async ()=>{
       const id = btn.dataset.id;
       const sel = btn.previousElementSibling;
-      firebaseInit.updateOrderStatus(id, sel.value).then(()=>{
-        document.getElementById('menuSaveMsg').innerHTML = '<span class="saved">Order #' + id + ' saved.</span>';
-        setTimeout(()=>document.getElementById('menuSaveMsg').innerHTML='',1500);
-      });
-    };
+      btn.disabled = true; btn.textContent = '⏳';
+      try {
+        await firebaseInit.updateOrderStatus(id, sel.value);
+        showToast('Order #' + id + ' saved', 'success');
+      } catch(err){
+        showToast('Failed to save: ' + err.message, 'error');
+      } finally { btn.disabled = false; btn.textContent = '💾'; }
+    });
   });
 }
 
@@ -416,33 +507,51 @@ function renderKitchen(){
 function renderMenu(){
   const container = document.getElementById('menuList');
   container.innerHTML = '';
-  if (!menuState || !menuState.length){ container.innerHTML='<em>No menu items.</em>'; return; }
+  if (!menuState || !menuState.length){ container.innerHTML='<em style="color:var(--muted);">No menu items.</em>'; return; }
   const now = new Date();
   menuState.forEach((item, idx)=>{
     const isExpired = item.expiresAt && new Date(item.expiresAt) < now;
     const row = document.createElement('div');
     row.className = 'menu-row';
     row.innerHTML = `
-      <img src="${escape(item.img||'')}" alt="${escape(item.name)}">
-      <div class="flex">
-        <input type="checkbox" class="bulk-select" data-id="${escape(item.id)}" style="width:18px;height:18px;margin-right:4px;">
-        <input type="text" class="inp-name" value="${escape(item.name)}" placeholder="Name">
-        <input type="number" class="inp-price" value="${Number(item.price)}" step="0.01" min="0" placeholder="Price">
-        <input type="text" class="inp-desc" value="${escape(item.desc)}" placeholder="Description">
-        <input type="text" class="inp-img" value="${escape(item.img)}" placeholder="Image URL" style="width:220px;">
-        <label class="inp-available" style="align-self:center;">Available <input type="checkbox" class="inp-available-cb" ${item.available?'checked':''} style="width:auto;margin-left:4px;"></label>
-        <span class="expiry ${item.expiresAt && new Date(item.expiresAt) < now ? 'expired' : (item.expiresAt && (new Date(item.expiresAt) - now) / (1000*60*60*24) <= 2 ? 'soon' : '')}">${item.expiresAt ? formatDateDisplay(new Date(item.expiresAt)) : '—'}</span>
-        <button class="upload-btn" data-id="${escape(item.id)}" title="Upload photo" style="background:transparent;border:none;color:var(--primary);cursor:pointer;margin-right:4px;">📷</button>
-        <input type="file" class="photo-input" data-id="${escape(item.id)}" accept="image/*" style="display:none;">
-        <button class="del-btn" data-id="${escape(item.id)}" style="background:transparent;border:none;color:var(--status-cancelled);cursor:pointer;">Delete</button>
+      <img src="${escape(item.img||'')}" alt="${escape(item.name)}" loading="lazy">
+      <div class="fields">
+        <div class="field-row">
+          <label><input type="checkbox" class="bulk-select" data-id="${escape(item.id)}" ${item.selected ? 'checked' : ''} aria-label="Select for bulk actions"></label>
+          <label>Name<input type="text" class="inp-name" value="${escape(item.name)}" placeholder="Name" aria-label="Item name"></label>
+        </div>
+        <div class="field-row">
+          <label>Price<input type="number" class="inp-price" value="${Number(item.price)}" step="0.01" min="0" placeholder="Price" aria-label="Price"></label>
+          <label>Description<input type="text" class="inp-desc" value="${escape(item.desc)}" placeholder="Description" aria-label="Description"></label>
+        </div>
+        <div class="field-row single">
+          <label>Image URL<input type="text" class="inp-img" value="${escape(item.img)}" placeholder="Image URL" aria-label="Image URL" style="width:100%;"></label>
+        </div>
+        <div class="field-row">
+          <label style="align-items:center; flex-direction:row; gap:.5rem; cursor:pointer;">Available<input type="checkbox" class="inp-available-cb" ${item.available?'checked':''} aria-label="Available"></label>
+          <span class="expiry ${item.expiresAt && new Date(item.expiresAt) < now ? 'expired' : (item.expiresAt && (new Date(item.expiresAt) - now) / (1000*60*60*24) <= 2 ? 'soon' : '')}">${item.expiresAt ? formatDateDisplay(new Date(item.expiresAt)) : '—'}</span>
+        </div>
+        <div class="field-row" style="grid-template-columns: auto auto 1fr;">
+          <button class="upload-btn btn-icon" data-id="${escape(item.id)}" title="Upload photo" aria-label="Upload photo">📷</button>
+          <input type="file" class="photo-input" data-id="${escape(item.id)}" accept="image/*" style="display:none;" aria-hidden="true">
+          <button class="del-btn btn-icon" data-id="${escape(item.id)}" title="Delete" aria-label="Delete item">🗑️</button>
+        </div>
       </div>`;
     container.appendChild(row);
   });
+
+  // Attach handlers after render
+  attachMenuHandlers();
+}
+
+function attachMenuHandlers(){
+  // Delete
   document.querySelectorAll('.del-btn').forEach(btn=>{
     btn.onclick = ()=>{ removeMenuItem(btn.dataset.id); };
   });
+  // Upload photo
   document.querySelectorAll('.upload-btn').forEach(btn=>{
-    btn.onclick = async ()=>{
+    btn.onclick = ()=>{
       const fileInput = btn.parentElement.querySelector('.photo-input');
       fileInput.click();
     };
@@ -452,27 +561,71 @@ function renderMenu(){
       const file = e.target.files[0];
       if (!file) return;
       const itemId = input.dataset.id;
-      const msgEl = document.getElementById('menuSaveMsg');
-      msgEl.style.display='block'; msgEl.style.color='var(--primary-dark)'; msgEl.textContent='Uploading photo...';
+      const btn = input.parentElement.querySelector('.upload-btn');
+      btn.disabled = true; btn.textContent = '⏳';
       try {
         const url = await uploadPhotoAndGetUrl(file, itemId);
         const item = menuState.find(m=>m.id===itemId);
         if (item) item.img = url;
         renderMenu();
         await saveMenuItemsToFirestore();
-        msgEl.textContent='✅ Photo uploaded & saved';
+        showToast('Photo uploaded & saved', 'success');
       } catch(err){
-        msgEl.style.color='var(--status-cancelled)';
-        msgEl.textContent='❌ Upload failed: '+err.message;
-      }
-      setTimeout(()=>{msgEl.style.display='none';},3000);
+        showToast('Upload failed: '+err.message, 'error');
+      } finally { btn.disabled = false; btn.textContent = '📷'; }
     };
+  });
+  // Live validation on inputs
+  document.querySelectorAll('.inp-name, .inp-desc, .inp-price').forEach(input=>{
+    input.addEventListener('input', () => {
+      const row = input.closest('.menu-row');
+      const itemId = row.querySelector('.bulk-select')?.dataset.id;
+      if (!itemId) return;
+      const item = menuState.find(m=>m.id===itemId);
+      if (!item) return;
+      if (input.classList.contains('inp-name')) item.name = input.value;
+      else if (input.classList.contains('inp-desc')) item.desc = input.value;
+      else if (input.classList.contains('inp-price')) {
+        const val = parseFloat(input.value);
+        if (!isNaN(val)) item.price = val;
+      }
+      const valid = validateMenuItem(
+        row.querySelector('.inp-name').value,
+        row.querySelector('.inp-desc').value,
+        row.querySelector('.inp-price').value
+      ).length === 0;
+      setInputValid(input, valid);
+    });
+    input.addEventListener('blur', () => {
+      const row = input.closest('.menu-row');
+      const itemId = row.querySelector('.bulk-select')?.dataset.id;
+      if (itemId) saveMenuItemsToFirestore().catch(console.error);
+    });
+  });
+  document.querySelectorAll('.inp-available-cb').forEach(cb=>{
+    cb.addEventListener('change', async () => {
+      const row = cb.closest('.menu-row');
+      const itemId = row.querySelector('.bulk-select')?.dataset.id;
+      const item = menuState.find(m=>m.id===itemId);
+      if (item) { item.available = cb.checked; await saveMenuItemsToFirestore(); }
+    });
+  });
+  document.querySelectorAll('.inp-img').forEach(input=>{
+    input.addEventListener('blur', async () => {
+      const row = input.closest('.menu-row');
+      const itemId = row.querySelector('.bulk-select')?.dataset.id;
+      const item = menuState.find(m=>m.id===itemId);
+      if (item) { item.img = input.value; await saveMenuItemsToFirestore(); renderMenu(); }
+    });
   });
 }
 
 function removeMenuItem(id){
+  if (!confirm('Delete this menu item?')) return;
   menuState = menuState.filter(m=>m.id!==id);
   renderMenu();
+  firebaseInit.deleteMenuItem(id).catch(console.error);
+  showToast('Item deleted', 'info');
 }
 
 function addMenuItem(){
@@ -480,31 +633,30 @@ function addMenuItem(){
   const desc = document.getElementById('newDesc').value.trim();
   const price = parseFloat(document.getElementById('newPrice').value||0);
   const available = document.getElementById('newAvailable').checked;
-  if (!name || !desc || isNaN(price)) return;
+  const errors = validateMenuItem(name, desc, price);
+  if (errors.length) { showToast(errors.join('; '), 'error'); return; }
   const item = { id: 'item-' + Date.now(), name, price, desc, img: '', available, expiresAt: null };
   menuState.push(item);
   renderMenu();
   document.getElementById('newName').value=''; document.getElementById('newDesc').value=''; document.getElementById('newPrice').value='';
+  firebaseInit.saveMenuItem(item).then(()=>showToast('Item added', 'success')).catch(e=>showToast('Save failed: '+e.message,'error'));
 }
 
 // seed default menu
-document.getElementById('seedMenuBtn').onclick = async () => {
-  const msgEl = document.getElementById('menuSaveMsg');
-  msgEl.style.display = 'block';
-  msgEl.style.color = 'var(--primary-dark)';
-  msgEl.textContent = 'Seeding menu...';
-  if (menuState && menuState.length) { msgEl.textContent = 'Menu already has items.'; return; }
+document.getElementById('seedMenuBtn').addEventListener('click', async () => {
+  const btn = document.getElementById('seedMenuBtn');
+  if (menuState && menuState.length) { showToast('Menu already has items', 'info'); return; }
+  btn.disabled = true; btn.textContent = 'Seeding…';
   try {
     await firebaseInit.seedMenu(window.MENU_DATA||[]);
     menuState = window.MENU_DATA.map(m=>({...m, id: 'item-'+Math.random().toString(36).slice(2), expiresAt: null}));
     renderMenu();
-    msgEl.textContent = '✅ Default menu seeded successfully!';
+    showToast('Default menu seeded successfully!', 'success');
   } catch(err){
-    msgEl.style.color = 'var(--status-cancelled)';
-    msgEl.textContent = '❌ Error: ' + err.message;
+    showToast('Error: ' + err.message, 'error');
     console.error('Seed menu failed:', err);
-  }
-};
+  } finally { btn.disabled = false; btn.textContent = 'Seed default menu'; }
+});
 
 // -------- Bulk expiry actions --------
 document.getElementById('bulkExpirySelect').addEventListener('change', (e) => {
@@ -519,9 +671,7 @@ async function getSelectedIds(){
 
 async function applyExpiryToSelected(isoDateOrNull){
   const ids = await getSelectedIds();
-  if (!ids.length) { alert('No items selected.'); return; }
-  const msgEl = document.getElementById('menuSaveMsg');
-  msgEl.style.display='block'; msgEl.style.color='var(--primary-dark)'; msgEl.textContent='Updating expiries...';
+  if (!ids.length) { showToast('No items selected', 'error'); return; }
   try {
     menuState.forEach(item => {
       if (ids.includes(item.id)) {
@@ -530,39 +680,42 @@ async function applyExpiryToSelected(isoDateOrNull){
     });
     await saveMenuItemsToFirestore();
     renderMenu();
-    msgEl.textContent = isoDateOrNull ? `✅ Expiry set for ${ids.length} items` : `✅ Expiry cleared for ${ids.length} items`;
+    showToast(isoDateOrNull ? `Expiry set for ${ids.length} items` : `Expiry cleared for ${ids.length} items`, 'success');
   } catch(err){
-    msgEl.style.color='var(--status-cancelled)';
-    msgEl.textContent='❌ Error: '+err.message;
+    showToast('Error: '+err.message, 'error');
   }
 }
 
 document.getElementById('bulkSetExpiryBtn').addEventListener('click', async () => {
+  const btn = document.getElementById('bulkSetExpiryBtn');
   const select = document.getElementById('bulkExpirySelect');
   let iso = null;
   if (select.value === 'friday') iso = getNextFriday().toISOString();
-  else if (select.value === 'saturday') {
-    const d = getNextFriday(); d.setDate(d.getDate()+1); iso = d.toISOString();
-  }
+  else if (select.value === 'saturday') { const d = getNextFriday(); d.setDate(d.getDate()+1); iso = d.toISOString(); }
   else if (select.value === 'week') { const d = new Date(); d.setDate(d.getDate()+7); d.setHours(23,59,59,999); iso = d.toISOString(); }
   else if (select.value === 'custom') {
     const customVal = document.getElementById('bulkExpiryCustom').value;
-    if (!customVal) { alert('Pick a date'); return; }
+    if (!customVal) { showToast('Pick a date', 'error'); return; }
     const d = new Date(customVal); d.setHours(23,59,59,999); iso = d.toISOString();
   }
-  else { alert('Select an option'); return; }
+  else { showToast('Select an option', 'error'); return; }
+  btn.disabled = true; btn.textContent = 'Applying…';
   await applyExpiryToSelected(iso);
+  btn.disabled = false; btn.textContent = 'Apply to selected';
 });
 
 document.getElementById('bulkClearExpiryBtn').addEventListener('click', async () => {
+  const btn = document.getElementById('bulkClearExpiryBtn');
+  btn.disabled = true; btn.textContent = 'Clearing…';
   await applyExpiryToSelected(null);
+  btn.disabled = false; btn.textContent = 'Clear expiries';
 });
 
 document.getElementById('bulkUnavailableBtn').addEventListener('click', async () => {
+  const btn = document.getElementById('bulkUnavailableBtn');
   const ids = await getSelectedIds();
-  if (!ids.length) { alert('No items selected.'); return; }
-  const msgEl = document.getElementById('menuSaveMsg');
-  msgEl.style.display='block'; msgEl.style.color='var(--primary-dark)'; msgEl.textContent='Setting unavailable...';
+  if (!ids.length) { showToast('No items selected', 'error'); return; }
+  btn.disabled = true; btn.textContent = 'Updating…';
   try {
     menuState.forEach(item => {
       if (ids.includes(item.id)) {
@@ -572,11 +725,10 @@ document.getElementById('bulkUnavailableBtn').addEventListener('click', async ()
     });
     await saveMenuItemsToFirestore();
     renderMenu();
-    msgEl.textContent = `✅ Set ${ids.length} items to unavailable`;
+    showToast(`Set ${ids.length} items to unavailable`, 'success');
   } catch(err){
-    msgEl.style.color='var(--status-cancelled)';
-    msgEl.textContent='❌ Error: '+err.message;
-  }
+    showToast('Error: '+err.message, 'error');
+  } finally { btn.disabled = false; btn.textContent = 'Set all unavailable'; }
 });
 
 // -------- Settings (order deadline) --------
@@ -589,41 +741,40 @@ function presetOffsetDays(days, hour, minute){
 function nextWeekday(targetDay, hour, minute){
   const d = new Date();
   d.setHours(hour, minute, 0, 0);
-  let days = (targetDay - d.getDay() + 7) % 7; // 0=Sun … 3=Wed
-  if (days === 0 && d <= new Date()) days = 7; // today already passed this time → next week
+  let days = (targetDay - d.getDay() + 7) % 7;
+  if (days === 0 && d <= new Date()) days = 7;
   d.setDate(d.getDate() + days);
   return d.toISOString();
 }
 
 document.getElementById('btnSaveDeadline').addEventListener('click', async () => {
+  const btn = document.getElementById('btnSaveDeadline');
   const v = document.getElementById('orderDeadlineInput').value;
-  const msgEl = document.getElementById('menuSaveMsg');
-  msgEl.style.display = 'block';
+  btn.disabled = true; btn.textContent = 'Saving…';
   try {
     if (!v) {
       await firebaseInit.setDeadline(null);
-      msgEl.style.color = 'var(--primary-dark)';
-      msgEl.textContent = '✅ Deadline cleared — ordering always open.';
+      showToast('Deadline cleared — ordering always open', 'success');
     } else {
       const d = new Date(v);
       await firebaseInit.setDeadline(d.toISOString());
-      msgEl.style.color = 'var(--primary-dark)';
-      msgEl.textContent = '✅ Deadline saved: ' + d.toLocaleString('en-SG', { weekday:'short', day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' });
+      showToast('Deadline saved: ' + d.toLocaleString('en-SG', { weekday:'short', day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' }), 'success');
     }
-    setTimeout(()=>{ msgEl.style.display='none'; }, 3000);
   } catch(err){
-    msgEl.style.color = 'var(--status-cancelled)';
-    msgEl.textContent = '❌ Failed to save deadline: ' + err.message;
-  }
+    showToast('Failed to save deadline: ' + err.message, 'error');
+  } finally { btn.disabled = false; btn.textContent = 'Save'; }
 });
 
 document.getElementById('btnClearDeadline').addEventListener('click', async () => {
+  const btn = document.getElementById('btnClearDeadline');
   document.getElementById('orderDeadlineInput').value = '';
-  await firebaseInit.setDeadline(null);
-  const msgEl = document.getElementById('menuSaveMsg');
-  msgEl.style.display = 'block'; msgEl.style.color = 'var(--primary-dark)';
-  msgEl.textContent = '✅ Deadline cleared.';
-  setTimeout(()=>{ msgEl.style.display='none'; }, 3000);
+  btn.disabled = true; btn.textContent = 'Clearing…';
+  try {
+    await firebaseInit.setDeadline(null);
+    showToast('Deadline cleared', 'success');
+  } catch(err){
+    showToast('Failed: ' + err.message, 'error');
+  } finally { btn.disabled = false; btn.textContent = 'Clear'; }
 });
 
 document.querySelectorAll('.preset').forEach(btn=>{
@@ -636,20 +787,41 @@ document.querySelectorAll('.preset').forEach(btn=>{
     else if (preset === 'none') iso = null;
     const input = document.getElementById('orderDeadlineInput');
     input.value = iso ? iso.slice(0,16) : '';
-    const msgEl = document.getElementById('menuSaveMsg');
-    msgEl.style.display = 'block'; msgEl.style.color = 'var(--primary-dark)';
-    msgEl.textContent = iso ? '⚡ Preset applied: ' + new Date(iso).toLocaleString('en-SG', { weekday:'short', day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' }) : '⚡ Deadline cleared.';
-    setTimeout(()=>{ msgEl.style.display='none'; }, 3000);
+    showToast(iso ? 'Preset applied: ' + new Date(iso).toLocaleString('en-SG', { weekday:'short', day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' }) : 'Deadline cleared', 'info');
   });
+});
+
+// -------- Keyboard shortcuts --------
+document.addEventListener('keydown', (e) => {
+  // Escape to close toasts
+  if (e.key === 'Escape') {
+    document.querySelectorAll('.toast').forEach(t => t.remove());
+  }
+  // Ctrl/Cmd+Enter to submit forms
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+    const active = document.activeElement;
+    if (active.tagName === 'TEXTAREA' || (active.tagName === 'INPUT' && active.type !== 'submit')) {
+      const form = active.closest('form') || active.closest('.add-form') || active.closest('.card');
+      const submitBtn = form?.querySelector('button[type="button"], button[type="submit"]');
+      if (submitBtn) submitBtn.click();
+    }
+  }
 });
 
 // -------- Event listeners --------
 document.getElementById('loginBtn').addEventListener('click', doLogin);
+document.getElementById('email').addEventListener('keydown', e => e.key === 'Enter' && document.getElementById('password').focus());
+document.getElementById('password').addEventListener('keydown', e => e.key === 'Enter' && doLogin());
 document.getElementById('tabOrdersBtn').addEventListener('click', ()=>showTab('orders'));
 document.getElementById('tabMenuBtn').addEventListener('click', ()=>showTab('menu'));
 document.getElementById('tabKitchenBtn').addEventListener('click', ()=>showTab('kitchen'));
 document.getElementById('tabSettingsBtn').addEventListener('click', ()=>showTab('settings'));
 document.getElementById('addMenuItemBtn').addEventListener('click', addMenuItem);
+
+// Enter key in add-form inputs triggers Add
+document.querySelectorAll('#newName, #newDesc, #newPrice').forEach(el=>{
+  el.addEventListener('keydown', e => { if (e.key === 'Enter') addMenuItem(); });
+});
 
 initApp();
 </script>
