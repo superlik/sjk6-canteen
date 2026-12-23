@@ -4,6 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>SJK6 CANTEEN — Admin</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#e27d3f">
   <style>
     :root { --primary:#e27d3f; --primary-dark:#bf6126; --bg:#fafafa; --text:#212121; --muted:#666; --card:#fff; --border:#e0e0e0; --pending:#f57c00; --confirmed:#1565c0; --collected:#2e7d32; --cancelled:#c62828; --ok:#2e7d32; --err:#c62828; --info:#1565c0; }
     * { box-sizing:border-box; margin:0; padding:0; }
@@ -289,18 +291,17 @@
       </div>
       <div style="overflow-x:auto;">
         <table>
-          <thead><tr><th>Name</th><th>Class</th><th>Parent email</th><th></th></tr></thead>
+          <thead><tr><th>Name</th><th>Class</th><th></th></tr></thead>
           <tbody id="studentsBody"></tbody>
         </table>
       </div>
-      <p id="studentsEmpty" class="hint" style="text-align:center;padding:1rem;">No students yet. CSV columns: <code>name,class,parentEmail</code>.</p>
+      <p id="studentsEmpty" class="hint" style="text-align:center;padding:1rem;">No students yet. CSV columns: <code>name,class</code>.</p>
 
       <div class="add-form">
         <div class="row">
           <label>Name<input type="text" id="stuName" placeholder="Student name"></label>
           <label>Class<input type="text" id="stuClass" placeholder="Form 1 - A"></label>
         </div>
-        <div class="row single"><label>Parent email (optional)<input type="text" id="stuEmail" placeholder="parent@email.com"></label></div>
         <button type="button" class="btn" id="addStudentBtn" style="width:100%;">Add student</button>
       </div>
     </section>
@@ -326,6 +327,12 @@
           <input type="checkbox" id="orderingPaused" style="width:auto;"> Pause all ordering
         </label>
         <button type="button" class="btn" id="btnSaveSchedule">Save</button>
+      </div>
+
+      <h3>Canteen WhatsApp</h3>
+      <p class="hint">Number parents use for confirmations. Include country code, digits only (e.g. 601133272001).</p>
+      <div class="row" style="margin-top:.4rem;">
+        <input type="tel" id="canteenWhatsApp" placeholder="601133272001" style="max-width:200px;">
       </div>
 
       <h3>Holidays / no-canteen days</h3>
@@ -614,7 +621,11 @@ function renderOrders() {
       const row = btn.closest('tr');
       const patch = {
         status: row.querySelector('.status-select').value,
-        paymentStatus: row.querySelector('.pay-select').value
+        paymentStatus: row.querySelector('.pay-select').value,
+        statusBy: currentUser ? currentUser.email : 'admin',
+        statusAt: new Date().toISOString(),
+        paymentBy: currentUser ? currentUser.email : 'admin',
+        paymentAt: new Date().toISOString()
       };
       if (patch.paymentStatus === 'paid') patch.paidAt = new Date().toISOString();
       btn.disabled = true; btn.textContent = '⏳';
@@ -942,7 +953,7 @@ $('addMenuItemBtn').addEventListener('click', async () => {
 /* ---------------- students ---------------- */
 function renderStudents() {
   const q = $('studentSearch').value.trim().toLowerCase();
-  const list = studentsState.filter(s => !q || (s.name + ' ' + s.class + ' ' + (s.parentEmail || '')).toLowerCase().includes(q));
+  const list = studentsState.filter(s => !q || (s.name + ' ' + s.class).toLowerCase().includes(q));
   const body = $('studentsBody');
   body.innerHTML = '';
   $('studentsEmpty').style.display = studentsState.length ? 'none' : 'block';
@@ -951,7 +962,7 @@ function renderStudents() {
   list.forEach(s => {
     const tr = document.createElement('tr');
     tr.innerHTML = `
-      <td>${esc(s.name)}</td><td>${esc(s.class || '')}</td><td>${esc(s.parentEmail || '—')}</td>
+      <td>${esc(s.name)}</td><td>${esc(s.class || '')}</td>
       <td><button class="btn danger stu-del" data-id="${esc(s.id)}">Delete</button></td>`;
     body.appendChild(tr);
   });
@@ -971,8 +982,8 @@ $('addStudentBtn').addEventListener('click', async () => {
   if (!name) { $('stuName').classList.add('invalid'); showToast('Name required', 'error'); return; }
   $('stuName').classList.remove('invalid');
   try {
-    await fb.saveStudent({ name, class: $('stuClass').value.trim(), parentEmail: $('stuEmail').value.trim(), active: true });
-    $('stuName').value = ''; $('stuClass').value = ''; $('stuEmail').value = '';
+    await fb.saveStudent({ name, class: $('stuClass').value.trim(), active: true });
+    $('stuName').value = ''; $('stuClass').value = '';
     showToast('Student added', 'success');
   } catch (e) { showToast('Add failed: ' + e.message, 'error'); }
 });
@@ -992,7 +1003,8 @@ function parseCsv(text) {
   };
   let rows = lines.map(split);
   if (rows.length && /name/i.test(rows[0][0] || '')) rows = rows.slice(1);
-  return rows.filter(r => r[0]).map(r => ({ name: r[0], class: r[1] || '', parentEmail: r[2] || '' }));
+  // Only name + class are stored — no parent emails in the public roster (privacy).
+  return rows.filter(r => r[0]).map(r => ({ name: r[0], class: r[1] || '', active: true }));
 }
 
 $('importCsvBtn').addEventListener('click', () => $('csvFile').click());
@@ -1009,7 +1021,7 @@ $('csvFile').addEventListener('change', async (e) => {
 });
 
 $('csvTemplateBtn').addEventListener('click', () => {
-  const csv = 'name,class,parentEmail\nAlicia Tan,Form 1 - A,mum@example.com\n';
+  const csv = 'name,class\nAlicia Tan,Form 1 - A\nRavi Kumar,Form 1 - B\n';
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' }));
   a.download = 'students-template.csv';
@@ -1022,6 +1034,7 @@ function renderScheduleUI() {
   $('cutoffTime').value = schedule.cutoffTime || '09:00';
   $('daysBefore').value = String(schedule.daysBefore != null ? schedule.daysBefore : 0);
   $('orderingPaused').checked = !!schedule.orderingPaused;
+  $('canteenWhatsApp').value = schedule.canteenWhatsApp || '';
 
   // status for the next open school day
   const now = new Date();
@@ -1059,11 +1072,18 @@ function renderScheduleUI() {
 $('btnSaveSchedule').addEventListener('click', async () => {
   const btn = $('btnSaveSchedule');
   btn.disabled = true; btn.textContent = 'Saving…';
+  // Compute cutoffMinutes from cutoffTime 'HH:MM' for Firestore rule deadline math
+  const cutoffTime = $('cutoffTime').value || '09:00';
+  const [h, m] = cutoffTime.split(':').map(Number);
+  const cutoffMinutes = (isNaN(h) ? 9 : Math.min(23, h)) * 60 + (isNaN(m) ? 0 : Math.min(59, m));
+
   try {
     await fb.setSchedule({
-      cutoffTime: $('cutoffTime').value || '09:00',
+      cutoffTime: cutoffTime,
       daysBefore: Number($('daysBefore').value),
+      cutoffMinutes,
       orderingPaused: $('orderingPaused').checked,
+      canteenWhatsApp: $('canteenWhatsApp').value.trim() || undefined,
       closedDates: schedule.closedDates || []
     });
     showToast('Schedule saved', 'success');
@@ -1147,6 +1167,11 @@ $('searchBox').addEventListener('input', renderOrders);
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') document.querySelectorAll('.toast').forEach(t => t.remove());
 });
+
+// PWA service worker (offline shell)
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
 
 initApp();
 </script>

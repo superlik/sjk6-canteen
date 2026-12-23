@@ -119,7 +119,6 @@ export async function importStudents(rows) {
     batch.set(ref, {
       name: r.name || "",
       class: r.class || "",
-      parentEmail: r.parentEmail || "",
       active: true
     });
   });
@@ -153,14 +152,18 @@ export function watchOrders(cb, errCb) {
 }
 
 export async function addOrder(order) {
-  const { id, ...rest } = order;
-  // Firestore generates its own doc id; keep the human order number (ORD-…)
-  // so staff see the same reference parents get in the WhatsApp message.
-  await addDoc(ordersCol, {
+  const { id, secret = crypto.randomUUID(), ...rest } = order;
+  // Use a client-generated doc id so the parent page can later cancel
+  // this order with the matching secret.
+  const ref = doc(collection(db, "orders"));
+  await setDoc(ref, {
     ...rest,
+    docId: ref.id,
     ...(id ? { orderNo: id } : {}),
+    secret,
     createdAt: serverTimestamp()
   });
+  return ref.id;
 }
 
 export async function updateOrder(id, patch) {
@@ -169,6 +172,15 @@ export async function updateOrder(id, patch) {
 
 export async function updateOrderStatus(id, status) {
   await updateDoc(doc(db, "orders", id), { status });
+}
+
+export async function cancelOrder(orderId, secret) {
+  await updateDoc(doc(db, "orders", orderId), {
+    status: 'cancelled',
+    cancelledAt: new Date().toISOString(),
+    cancelNote: 'Cancelled by parent',
+    secret // unchanged, ensures rules diff doesn't include it
+  });
 }
 
 // ---- Auth ----

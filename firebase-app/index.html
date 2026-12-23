@@ -4,6 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>SJK6 CANTEEN — Order</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#e27d3f">
   <style>
     :root { --primary:#e27d3f; --primary-dark:#bf6126; --bg:#fafafa; --text:#212121; --muted:#666; --card:#fff; --border:#e0e0e0; --ok:#2e7d32; --err:#c62828; --info:#1565c0; }
     * { box-sizing:border-box; margin:0; padding:0; }
@@ -388,8 +390,12 @@ $('orderForm').addEventListener('submit', async (e) => {
   const { lines, total, count } = cartTotals();
   if (!count) { showToast('Add at least one dish', 'error'); return; }
 
+  const serveMidnight = new Date(d.dateKey).setHours(0, 0, 0, 0);
+  const deadlineMs = Math.floor(SU.stateForDate(new Date(d.dateKey), schedule, new Date()).deadlineMs);
+  const orderSecret = crypto.randomUUID();
+
   const order = {
-    id: 'ORD-' + Date.now(),
+    id: 'ORD-' + Date.now(),      // human order number (also used by WhatsApp message)
     day: d.key,
     serveDate: d.dateKey,
     timestamp: new Date().toISOString(),
@@ -397,15 +403,21 @@ $('orderForm').addEventListener('submit', async (e) => {
     items: lines.map(l => ({ id: l.item.id, name: l.item.name, price: Number(l.item.price), qty: l.qty })),
     total,
     status: 'pending',
-    paymentStatus: 'unpaid'
+    paymentStatus: 'unpaid',
+    // Server-side cutoff enforcement fields (validated by Firestore rules):
+    secret: orderSecret,
+    serveMidnight,
+    deadlineMs,
+    docId: fb ? null : ('LOCAL-' + Date.now()) // filled by addOrder when Firebase is live
   };
 
   const btn = $('submitBtn');
   btn.disabled = true; btn.textContent = 'Submitting…';
 
   try {
-    if (fb) await fb.addOrder(order);
-    else {
+    if (fb) {
+      order.docId = await fb.addOrder(order);
+    } else {
       const local = JSON.parse(localStorage.getItem('sjk6Orders') || '[]');
       local.unshift(order);
       localStorage.setItem('sjk6Orders', JSON.stringify(local));
@@ -450,25 +462,51 @@ $('orderForm').addEventListener('submit', async (e) => {
 });
 
 function buildWhatsAppUrl(order) {
+  const phone = (schedule.canteenWhatsApp || '601133272001').replace(/\D/g, '');
   const lines = order.items.map(i => `• ${i.name} x${i.qty}`).join('\n');
   const text = `Hi SJK6 Canteen, I placed order ${order.id}\n` +
     `Day: ${order.serveDate}\n` +
     `Student: ${order.studentName}${order.studentClass ? ' (' + order.studentClass + ')' : ''}\n` +
     `Parent: ${order.parentName}\n\n${lines}\n\nTotal: $${Number(order.total).toFixed(2)}`;
-  return 'https://wa.me/601133272001?text=' + encodeURIComponent(text);
+  return 'https://wa.me/' + phone + '?text=' + encodeURIComponent(text);
 }
 
 /* ---------------- history ---------------- */
+function cancelEligible(o) {
+  if (!o.docId || !o.secret || o.status === 'cancelled') return false;
+  const st = SU.stateForDate(new Date(o.serveDate), schedule, new Date());
+  return !st.closed;
+}
+
 function renderHistory() {
   const sec = $('myorders');
   if (!myOrders.length) { sec.style.display = 'none'; return; }
   sec.style.display = 'block';
   $('myOrdersList').innerHTML = myOrders.slice(0, 8).map(o => `
     <div class="row">
-      <span><strong>${escapeHtml(o.serveDate || '')}</strong> — ${o.items.length} item${o.items.length > 1 ? 's' : ''}, ${money(o.total)}</span>
-      <span>${o.wa ? `<a href="${o.wa}" target="_blank" rel="noopener">WhatsApp</a>` : ''}</span>
+      <span><strong>${escapeHtml(o.serveDate || '')}</strong> — ${o.items.length} item${o.items.length > 1 ? 's' : ''}, ${money(o.total)} ${o.status === 'cancelled' ? '<span style="color:red;">(cancelled)</span>' : ''}</span>
+      <span>${o.wa ? `<a href="${o.wa}" target="_blank" rel="noopener">WhatsApp</a>` : ''} ${cancelEligible(o) ? `<button class="btn danger cancel-btn" data-id="${esc(o.docId)}" data-secret="${esc(o.secret)}">Cancel</button>` : ''}</span>
     </div>`).join('');
 }
+
+$('myOrdersList').addEventListener('click', async (e) => {
+  const btn = e.target.closest('.cancel-btn');
+  if (!btn) return;
+  const id = btn.dataset.id, secret = btn.dataset.secret;
+  if (!confirm('Cancel this order? The kitchen will not prepare it.')) return;
+  btn.disabled = true; btn.textContent = '…';
+  try {
+    await fb.cancelOrder(id, secret);
+    const o = myOrders.find(x => x.docId === id || x.id === id);
+    if (o) o.status = 'cancelled';
+    saveHistory();
+    renderHistory();
+    showToast('Order cancelled', 'success');
+  } catch (err) {
+    btn.disabled = false; btn.textContent = 'Cancel';
+    showToast('Cancel failed: ' + err.message, 'error');
+  }
+});
 
 /* ---------------- student autocomplete ---------------- */
 function renderStudentOptions() {
@@ -541,7 +579,15 @@ $('studentName').addEventListener('input', () => {
     schedule = Object.assign({ cutoffTime: '09:00', daysBefore: 0, closedDates: [], orderingPaused: false }, cfg || {});
     buildDays();
     renderDay();
+    // Update footer WhatsApp link from config
+    const waLink = document.querySelector('footer a[href^="https://wa.me"]');
+    if (waLink) waLink.href = 'https://wa.me/' + (schedule.canteenWhatsApp || '601133272001').replace(/\D/g, '');
   }, e => showToast('Schedule error: ' + e.message, 'error'));
+
+  // PWA service worker
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
 })();
 </script>
 </body>

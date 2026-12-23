@@ -71,7 +71,13 @@
     else if (closedDates.includes(dateKey)) reason = 'No canteen this day';
     else if (now >= deadline) reason = 'Cutoff passed (was ' + fmt(deadline) + ')';
 
-    return { closed: !!reason, reason, deadline, dateKey };
+    return { closed: !!reason, reason, deadline, dateKey, deadlineMs: deadline.getTime() };
+  }
+
+  // Minutes from start of day for cutoff string 'HH:MM' (used by admin + rules config)
+  function cutoffMinutes(t = '09:00') {
+    const parts = String(t).split(':');
+    return Math.min(23, Number(parts[0]) || 0) * 60 + Math.min(59, Number(parts[1]) || 0);
   }
 
   function fmt(dt) {
@@ -100,5 +106,5 @@
     return days.includes(dayKey);
   }
 
-  window.ScheduleUtil = { DAYS, schoolDays, dayKeyFor, stateForDate, fmt, fmtDate, itemOnDay, ymd, addDays };
+  window.ScheduleUtil = { DAYS, schoolDays, dayKeyFor, stateForDate, fmt, fmtDate, itemOnDay, ymd, addDays, cutoffMinutes };
 })();
