@@ -6,12 +6,22 @@ const ASSETS = [
   './firebase-config.js',
   './schedule-util.js',
   './firebase-init.js',
-  '../menu-data.js'
+  './menu-data.js',
+  './manifest.json',
+  './icon.svg'
 ];
 
 self.addEventListener('install', e => {
   e.waitUntil(
-    caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting())
+    caches.open(CACHE).then(c => {
+      // Only cache assets that actually exist; don't fail the whole install on one 404.
+      return Promise.all(
+        ASSETS.map(a =>
+          fetch(a).then(resp => resp.ok ? c.put(a, resp.clone()) : null)
+            .catch(() => { /* skip missing assets */ })
+        )
+      ).then(() => self.skipWaiting());
+    })
   );
 });
 
@@ -24,11 +34,9 @@ self.addEventListener('activate', e => {
 });
 
 self.addEventListener('fetch', e => {
-  const url = new URL(e.request.url);
-  // Only handle same-origin GET requests; skip cross-origin (Firebase, etc.)
-  if (e.request.method !== 'GET' || url.origin !== location.origin) return;
+  if (e.request.method !== 'GET') return;
 
-  // Navigation requests: network-first, fallback cache
+  // Navigation: network-first, fallback to cached index.html (offline shell)
   if (e.request.mode === 'navigate') {
     e.respondWith(
       fetch(e.request).catch(() => caches.match('./index.html'))
