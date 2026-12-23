@@ -1,21 +1,18 @@
 // ------------------------------------------------------------
-// FIREBASE CONFIG
+// FIREBASE CONFIG (project: sjk6-74a09)
 // ------------------------------------------------------------
-// 1. Go to https://console.firebase.google.com
-// 2. Create a project (e.g. "sjk6-canteen")
-// 3. Add a Web app (</> icon) and copy the firebaseConfig object
-// 4. Paste the values below
-//
-// Leave apiKey empty ("") to keep the pages in "not configured" mode.
+// These values are public identifiers (safe to ship to the browser).
+// Security is enforced by Firestore rules — see firestore.rules.
 // ------------------------------------------------------------
 window.FIREBASE_CONFIG = {
-  apiKey: "",
-  authDomain: "",
-  projectId: "",
-  storageBucket: "",
-  messagingSenderId: "",
-  appId: ""
+  apiKey: "AIzaSyA__PQUCF-Lzbg4iWaNfm-h8DEoPnkBpcU",
+  authDomain: "sjk6-74a09.firebaseapp.com",
+  projectId: "sjk6-74a09",
+  storageBucket: "sjk6-74a09.firebasestorage.app",
+  messagingSenderId: "572365667778",
+  appId: "1:572365667778:web:a23392466f036a7501aa5b",
+  measurementId: "G-7C752Z38JG"
 };
 
-// Set this to true once Firestore + Auth are enabled and the config above is filled.
-window.FIREBASE_ENABLED = false;
+// Set true now that the config is filled in.
+window.FIREBASE_ENABLED = true;
