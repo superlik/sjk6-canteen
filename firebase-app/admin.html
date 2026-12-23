@@ -118,6 +118,7 @@
 <script src="../menu-data.js"></script>
 <script type="module">
 import * as firebaseInit from './firebase-init.js';
+import { writeBatch, doc, collection } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 // -------- State --------
 let db = null;
@@ -236,6 +237,46 @@ function renderOrders(){
 }
 
 // -------- Menu --------
+async function saveMenuItemsToFirestore(){
+  // sync edited fields into menuState
+  const rows = document.querySelectorAll('.menu-row');
+  rows.forEach((row, idx) => {
+    const inpName = row.querySelector('.inp-name').value.trim();
+    const inpPrice = parseFloat(row.querySelector('.inp-price').value || 0);
+    const inpDesc = row.querySelector('.inp-desc').value.trim();
+    const inpImg = row.querySelector('.inp-img').value.trim();
+    const cb = row.querySelector('.inp-available-cb').checked;
+    if (menuState[idx]) {
+      menuState[idx].name = inpName;
+      menuState[idx].price = inpPrice;
+      menuState[idx].desc = inpDesc;
+      menuState[idx].img = inpImg;
+      menuState[idx].available = cb;
+    }
+  });
+
+  if (CONFIG.DEMO_MODE || !CONFIG.API_URL) {
+    // handled by addMenuItem flow below
+    return;
+  }
+
+  // Save all items to Firestore
+  const batch = writeBatch(db);
+  menuState.forEach(item => {
+    const ref = item.id && item.id.startsWith('item-')
+      ? doc(db, 'menu', item.id)
+      : doc(collection(db, 'menu'));
+    batch.set(ref, {
+      name: item.name || '',
+      price: Number(item.price) || 0,
+      desc: item.desc || '',
+      img: item.img || '',
+      available: item.available !== false
+    });
+  });
+  await batch.commit();
+}
+
 function renderMenu(){
   const container = document.getElementById('menuList');
   container.innerHTML = '';
@@ -251,9 +292,43 @@ function renderMenu(){
         <input type="text" class="inp-desc" value="${escape(item.desc)}" placeholder="Description">
         <input type="text" class="inp-img" value="${escape(item.img)}" placeholder="Image URL" style="width:220px;">
         <label class="inp-available" style="align-self:center;margin-left:auto;">Available <input type="checkbox" class="inp-available-cb" ${item.available?'checked':''} style="width:auto;"></label>
+        <button class="upload-btn" data-id="${escape(item.id)}" title="Upload photo" style="background:transparent;border:none;color:var(--primary);cursor:pointer;margin-right:4px;">📷</button>
+        <input type="file" class="photo-input" data-id="${escape(item.id)}" accept="image/*" style="display:none;">
         <button class="del-btn" data-id="${escape(item.id)}" style="background:transparent;border:none;color:var(--status-cancelled);cursor:pointer;">Delete</button>
       </div>`;
     container.appendChild(row);
+  });
+  document.querySelectorAll('.del-btn').forEach(btn=>{
+    btn.onclick = ()=>{ removeMenuItem(btn.dataset.id); };
+  });
+  document.querySelectorAll('.upload-btn').forEach(btn=>{
+    btn.onclick = async ()=>{
+      const fileInput = btn.parentElement.querySelector('.photo-input');
+      fileInput.click();
+    };
+  });
+  document.querySelectorAll('.photo-input').forEach(input=>{
+    input.onchange = async (e)=>{
+      const file = e.target.files[0];
+      if (!file) return;
+      const itemId = input.dataset.id;
+      const msgEl = document.getElementById('menuSaveMsg');
+      msgEl.style.display='block'; msgEl.style.color='var(--primary-dark)'; msgEl.textContent='Uploading photo...';
+      try {
+        const url = await uploadPhotoAndGetUrl(file, itemId);
+        // sync into menuState
+        const item = menuState.find(m=>m.id===itemId);
+        if (item) item.img = url;
+        renderMenu();
+        // also auto-save to Firestore
+        await saveMenuItemsToFirestore();
+        msgEl.textContent='✅ Photo uploaded & saved';
+      } catch(err){
+        msgEl.style.color='var(--status-cancelled)';
+        msgEl.textContent='❌ Upload failed: '+err.message;
+      }
+      setTimeout(()=>{msgEl.style.display='none';},3000);
+    };
   });
   document.querySelectorAll('.del-btn').forEach(btn=>{
     btn.onclick = ()=>{ removeMenuItem(btn.dataset.id); };
@@ -263,6 +338,18 @@ function renderMenu(){
 function removeMenuItem(id){
   menuState = menuState.filter(m=>m.id!==id);
   renderMenu();
+}
+
+// upload photo to Firebase Storage, return download URL
+async function uploadPhotoAndGetUrl(file, itemId){
+  if (!file) return '';
+  try {
+    const url = await firebaseInit.uploadMenuImage(file, itemId);
+    return url || '';
+  } catch(err){
+    console.error('Photo upload error:', err);
+    return '';
+  }
 }
 
 function addMenuItem(){
