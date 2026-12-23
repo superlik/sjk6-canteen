@@ -214,7 +214,19 @@
     document.getElementById('liveBadge').style.display = 'inline-block';
     const mod = await import('./firebase-init.js');
     fb = mod;
-    fb.watchMenu((list) => { renderMenu(list); updateCart(); });
+    // If Firestore empty, show demo data + show message to seed
+    fb.watchMenu((list) => {
+      if (!list.length) {
+        // Firestore empty - show demo data as fallback, show seed hint
+        document.getElementById('notice').innerHTML = 'Menu not seeded yet. <a href="admin.html" style="font-weight:600;">Admin → Menu → Seed default menu</a> to populate.';
+        document.getElementById('notice').style.display = 'block';
+        renderMenu(window.MENU_DATA || []);
+      } else {
+        document.getElementById('notice').style.display = 'none';
+        renderMenu(list);
+      }
+      updateCart();
+    });
   })();
 </script>
 
