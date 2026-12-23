@@ -65,7 +65,7 @@
     <input type="email" id="email" placeholder="admin@example.com">
     <label for="password">Password</label>
     <input type="password" id="password" placeholder="••••••••">
-    <button onclick="doLogin()">Login</button>
+    <button type="button" id="loginBtn">Login</button>
     <div id="loginMsg" class="small"></div>
   </div>
 </div>
@@ -75,8 +75,8 @@
   <div class="mode-indicator demo" id="modeInd"></div>
   <nav>
     <ul>
-      <li class="active" onclick="showTab('orders')">Orders</li>
-      <li onclick="showTab('menu')">Menu</li>
+      <li class="active" id="tabOrdersBtn">Orders</li>
+      <li id="tabMenuBtn">Menu</li>
     </ul>
   </nav>
 
@@ -107,7 +107,7 @@
         <div class="row"><textarea id="newDesc" placeholder="Description"></textarea></div>
         <div class="row"><input type="number" id="newPrice" placeholder="Price" step="0.01" min="0"></div>
         <div class="row"><input type="checkbox" id="newAvailable" checked> Available</div>
-        <button type="button" onclick="addMenuItem()" style="width:100%;padding:.5rem;background:var(--primary);color:#fff;border:none;border-radius:6px;cursor:pointer;">Add</button>
+        <button type="button" id="addMenuItemBtn" style="width:100%;padding:.5rem;background:var(--primary);color:#fff;border:none;border-radius:6px;cursor:pointer;">Add</button>
       </div>
     </section>
 
@@ -117,14 +117,50 @@
 <script src="firebase-config.js"></script>
 <script src="../menu-data.js"></script>
 <script type="module">
-let firebaseInit = null;
-// -------- initialise state --------
+import * as firebaseInit from './firebase-init.js';
+
+// -------- State --------
 let db = null;
 let auth = null;
 let currentUser = null;
 let ordersState = [];
 let menuState = [];
 
+// -------- Helpers --------
+function escape(s){ return String(s||'').replace(/[&<>"']/g,c=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":"&#39;"}[c]) ); }
+function money(n){ return '$' + Number(n||0).toFixed(2); }
+
+// -------- Login --------
+async function doLogin(){
+  const email = document.getElementById('email').value.trim();
+  const pwd = document.getElementById('password').value.trim();
+  const msgEl = document.getElementById('loginMsg');
+  if (!email || !pwd) { msgEl.textContent='Enter email and password.'; return; }
+  msgEl.textContent = '';
+  try {
+    await firebaseInit.signIn(email, pwd);
+    msgEl.textContent = 'Logged in!';
+    initApp();
+  } catch(err){ msgEl.textContent = 'Login failed: ' + err.message; }
+}
+
+// -------- Tabs --------
+function showTab(tab){
+  document.getElementById('tabOrders').style.display = tab==='orders' ? 'block' : 'none';
+  document.getElementById('tabMenu').style.display = tab==='menu' ? 'block' : 'none';
+  document.querySelectorAll('nav li').forEach(li=>{
+    li.classList.toggle('active', li.id === ('tab'+tab.charAt(0).toUpperCase()+tab.slice(1)+'Btn'));
+  });
+}
+
+// -------- Mode indicator --------
+function modeIndicate(){
+  const el = document.getElementById('modeInd');
+  if (window.FIREBASE_ENABLED) { el.className='mode-indicator live'; el.textContent='Live mode'; }
+  else { el.className='mode-indicator demo'; el.textContent='Demo mode'; }
+}
+
+// -------- Init --------
 async function initApp(){
   // demo if not configured
   const configured = window.FIREBASE_ENABLED && window.FIREBASE_CONFIG && window.FIREBASE_CONFIG.apiKey;
@@ -135,7 +171,6 @@ async function initApp(){
       'Firebase not configured.<br>Open <code>firebase-config.js</code>, paste your config, set <code>FIREBASE_ENABLED = true</code>.';
     return;
   }
-  firebaseInit = await import('./firebase-init.js');
   db = firebaseInit.db;
   auth = firebaseInit.auth;
   // auth state listener
@@ -145,71 +180,20 @@ async function initApp(){
     document.getElementById('appScreen').style.display = 'block';
     modeIndicate();
     loadData();
-    renderMenuDemo();
   } else {
     document.getElementById('loginScreen').style.display = 'block';
     document.getElementById('appScreen').style.display = 'none';
-    document.getElementById('loginMsg').textContent = "Not signed in.";
+    document.getElementById('loginMsg').textContent = 'Not signed in.';
   }
-}
-
-function modeIndicate(){
-  const el = document.getElementById('modeInd');
-  if (window.FIREBASE_ENABLED) { el.className='mode-indicator live'; el.textContent='Live mode'; }
-  else { el.className='mode-indicator demo'; el.textContent='Demo mode'; }
-}
-
-// -------- Demo data (basic HTML table) --------
-function menuDataDemo(){
-  return (window.MENU_DATA||[]).map(m=>`
-    <tr>
-      <td><span style="font-weight:600;">${m.name}</span><br>
-      <small>$${Number(m.price||0).toFixed(2)}</small></td>
-      <td><span style="color:#666;">${m.desc||''}</span></td>
-    </tr>`).join('');
-}
-
-// -------- Auth --------
-async function doLogin(){
-  const email = document.getElementById('email').value.trim();
-  const pwd = document.getElementById('password').value.trim();
-  if (!email || !pwd) { document.getElementById('loginMsg').textContent='Enter email and password.'; return; }
-  try { await firebaseInit.signIn(email, pwd); initApp(); }
-  catch(err){ document.getElementById('loginMsg').textContent='Login failed: '+err.message; }
-}
-
-// -------- Tabs --------
-function showTab(tab){
-  document.getElementById('tabOrders').style.display = tab==='orders' ? 'block' : 'none';
-  document.getElementById('tabMenu').style.display = tab==='menu' ? 'block' : 'none';
-  document.querySelectorAll('nav li').forEach(li=>li.classList.toggle('active', li.textContent.trim()===(tab==='orders'?'Orders':'Menu')));
 }
 
 // -------- Orders --------
 async function loadData(){
   if (!db) return;
-  // listen menu (real-time menu editor)
-  firebaseInit.watchMenu((list) => {
-    menuState = list;
-    renderMenu();
-  });
-  // listen orders
-  const unsub = firebaseInit.watchOrders((orders)=> {
-    ordersState = orders;
-    renderOrders();
-  });
-  // for immediate render while listener starts:
-  // (onSnapshot returns unsub; we'll re-render once data arrives.)
-
-  // Also render existing demo orders from localStorage? Overkill for now.
-
-  // Render current user's status label
-  document.querySelectorAll('.status-select').forEach(sel=>{
-    sel.onchange = () => {
-      const id = sel.dataset.id;
-      firebaseInit.updateOrderStatus(id, sel.value).then(()=>{ /* already rendered */ });
-    });
-  });
+  // live menu listener
+  firebaseInit.watchMenu((list) => { menuState = list; renderMenu(); });
+  // live orders listener
+  firebaseInit.watchOrders((orders) => { ordersState = orders; renderOrders(); });
 }
 
 function renderOrders(){
@@ -231,10 +215,12 @@ function renderOrders(){
       <td>${escape(o.studentName||'')}</td>
       <td>${escape(o.studentClass||'')}</td>
       <td style="max-width:240px;">${escape(items)}</td>
-      <td>$${Number(o.total||0).toFixed(2)}</td>
+      <td>${money(o.total||0)}</td>
       <td><span class="status-badge ${cls}">${status}</span></td>
-      <td><select class="status-select" data-id="${o.id}" value="${escape(status)}"><option value="pending">Pending</option><option value="confirmed">Confirmed</option><option value="collected">Collected</option><option value="cancelled">Cancelled</option></select></td>
-      <td><button class="save-status" data-id="${o.id}">Save</button></td>`;
+      <td>
+        <select class="status-select" data-id="${o.id}" value="${escape(status)}"><option value="pending">Pending</option><option value="confirmed">Confirmed</option><option value="collected">Collected</option><option value="cancelled">Cancelled</option></select>
+        <button class="save-status" data-id="${o.id}">Save</button>
+      </td>`;
     body.appendChild(tr);
   });
   document.querySelectorAll('.save-status').forEach(btn=>{
@@ -265,17 +251,20 @@ function renderMenu(){
         <input type="text" class="inp-desc" value="${escape(item.desc)}" placeholder="Description">
         <input type="text" class="inp-img" value="${escape(item.img)}" placeholder="Image URL" style="width:220px;">
         <label class="inp-available" style="align-self:center;margin-left:auto;">Available <input type="checkbox" class="inp-available-cb" ${item.available?'checked':''} style="width:auto;"></label>
-        <button class="del-btn" onclick="removeMenuItem('${escape(item.id)}')" style="background:transparent;border:none;color:var(--status-cancelled);cursor:pointer;">Delete</button>
+        <button class="del-btn" data-id="${escape(item.id)}" style="background:transparent;border:none;color:var(--status-cancelled);cursor:pointer;">Delete</button>
       </div>`;
     container.appendChild(row);
   });
+  document.querySelectorAll('.del-btn').forEach(btn=>{
+    btn.onclick = ()=>{ removeMenuItem(btn.dataset.id); };
+  });
 }
 
-function escape(s){ return String(s||'').replace(/[&<>"']/g,c=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":"&#39;"}[c]) ); }
+function removeMenuItem(id){
+  menuState = menuState.filter(m=>m.id!==id);
+  renderMenu();
+}
 
-function removeMenuItem(id){ menuState = menuState.filter(m=>m.id!==id); renderMenu(); }
-
-// add item
 function addMenuItem(){
   const name = document.getElementById('newName').value.trim();
   const desc = document.getElementById('newDesc').value.trim();
@@ -290,7 +279,6 @@ function addMenuItem(){
 
 // seed default menu
 document.getElementById('seedMenuBtn').onclick = async () => {
-  // only if menu is empty
   if (menuState && menuState.length) { document.getElementById('menuSaveMsg').textContent = 'Menu already has items.'; return; }
   try {
     await firebaseInit.seedMenu(window.MENU_DATA||[]);
@@ -301,13 +289,13 @@ document.getElementById('seedMenuBtn').onclick = async () => {
   } catch(err){ document.getElementById('menuSaveMsg').textContent = 'Error: '+err.message; }
 };
 
-// Expose functions to window for inline onclick handlers in module script
-window.doLogin = doLogin;
-window.showTab = showTab;
-window.removeMenuItem = removeMenuItem;
-window.addMenuItem = addMenuItem;
+// -------- Event listeners --------
+document.getElementById('loginBtn').addEventListener('click', doLogin);
+document.getElementById('tabOrdersBtn').addEventListener('click', ()=>showTab('orders'));
+document.getElementById('tabMenuBtn').addEventListener('click', ()=>showTab('menu'));
+document.getElementById('addMenuItemBtn').addEventListener('click', addMenuItem);
 
-// -------- Init --------
+// Init
 initApp();
 </script>
 
