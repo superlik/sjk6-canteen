@@ -36,6 +36,13 @@ This is the **Firebase version** of the canteen ordering system:
    - Password: a strong password
    - This is your admin login for `admin.html`
 
+### Step 4b: Enable admin access (one-time)
+After creating your admin user, grant the account admin privileges.
+
+**Easiest (admins collection):** open the admin dashboard (`admin.html`), log in with your admin account, and it will show a **"Not Authorized"** screen with your UID. Copy it, then in Firebase Console → Firestore → create collection `admins` → add a document whose **ID** is your UID (e.g. `abc123xyz`) with any field.
+
+**Alternative (custom claims):** run `tools/set-admin.js <user-email>` from the `tools/` folder (requires `npm install` and a service-account key). This sets the `admin` custom claim; the dashboard also accepts that.
+
 ### Step 5: Publish Firestore rules
 1. Firestore → **Rules** tab.
 2. Replace everything with the contents of `firebase-app/firestore.rules` (from this folder).
