@@ -48,7 +48,10 @@ self.addEventListener('fetch', e => {
   e.respondWith(
     caches.match(e.request).then(cached => {
       const networked = fetch(e.request).then(resp => {
-        if (resp.ok) caches.open(CACHE).then(c => c.put(e.request, resp.clone()));
+        if (resp.ok) {
+          const copy = resp.clone(); // clone synchronously before the body is consumed
+          caches.open(CACHE).then(c => c.put(e.request, copy));
+        }
         return resp;
       }).catch(() => cached);
       return cached || networked;
