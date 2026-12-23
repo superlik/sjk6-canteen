@@ -279,14 +279,21 @@ function addMenuItem(){
 
 // seed default menu
 document.getElementById('seedMenuBtn').onclick = async () => {
-  if (menuState && menuState.length) { document.getElementById('menuSaveMsg').textContent = 'Menu already has items.'; return; }
+  const msgEl = document.getElementById('menuSaveMsg');
+  msgEl.style.display = 'block';
+  msgEl.style.color = 'var(--primary-dark)';
+  msgEl.textContent = 'Seeding menu...';
+  if (menuState && menuState.length) { msgEl.textContent = 'Menu already has items.'; return; }
   try {
     await firebaseInit.seedMenu(window.MENU_DATA||[]);
     menuState = window.MENU_DATA.map(m=>({...m, id: 'item-'+Math.random().toString(36).slice(2)}));
     renderMenu();
-    document.getElementById('menuSaveMsg').textContent = 'Default menu seeded.';
-    setTimeout(()=>document.getElementById('menuSaveMsg').textContent='',2000);
-  } catch(err){ document.getElementById('menuSaveMsg').textContent = 'Error: '+err.message; }
+    msgEl.textContent = '✅ Default menu seeded successfully!';
+  } catch(err){
+    msgEl.style.color = 'var(--status-cancelled)';
+    msgEl.textContent = '❌ Error: ' + err.message;
+    console.error('Seed menu failed:', err);
+  }
 };
 
 // -------- Event listeners --------
