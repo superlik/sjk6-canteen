@@ -485,7 +485,7 @@ function renderHistory() {
   $('myOrdersList').innerHTML = myOrders.slice(0, 8).map(o => `
     <div class="row">
       <span><strong>${escapeHtml(o.serveDate || '')}</strong> — ${o.items.length} item${o.items.length > 1 ? 's' : ''}, ${money(o.total)} ${o.status === 'cancelled' ? '<span style="color:red;">(cancelled)</span>' : ''}</span>
-      <span>${o.wa ? `<a href="${o.wa}" target="_blank" rel="noopener">WhatsApp</a>` : ''} ${cancelEligible(o) ? `<button class="btn danger cancel-btn" data-id="${esc(o.docId)}" data-secret="${esc(o.secret)}">Cancel</button>` : ''}</span>
+      <span>${o.wa ? `<a href="${o.wa}" target="_blank" rel="noopener">WhatsApp</a>` : ''} ${cancelEligible(o) ? `<button class="btn danger cancel-btn" data-id="${escapeHtml(o.docId)}" data-secret="${escapeHtml(o.secret)}">Cancel</button>` : ''}</span>
     </div>`).join('');
 }
 
