@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en-SG">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SJK6 CANTEEN — Weekly Meals</title>
+  <style>
+    :root {
+      --primary: #e27d3f;
+      --primary-dark: #bf6126;
+      --bg: #fafafa;
+      --text: #212121;
+      --muted: #666666;
+      --card: #ffffff;
+      --border: #e0e0e0;
+      --bg-gradient: linear-gradient(135deg, #fafafa 0%, #e27d3f 100%);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    a { color: var(--primary); text-decoration: none; }
+    a:hover { color: var(--primary-dark); }
+
+    /* ---- Header ---- */
+    header {
+      background: var(--primary);
+      color: #fff;
+      padding: 2rem;
+      text-align: center;
+      margin-bottom: 2rem;
+    }
+    header h1 {
+      font-size: clamp(2rem, 5vw, 3rem);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    header p {
+      font-size: 1.1rem;
+      opacity: 0.9;
+      margin-top: 0.5rem;
+    }
+
+    /* ---- Nav ---- */
+    nav {
+      background: var(--card);
+      padding: 0.75rem 2rem;
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    nav ul {
+      display: flex; gap: 2rem; list-style: none; align-items: center;
+    }
+    nav a { font-weight: 500; color: var(--text); }
+
+    /* ---- Main ---- */
+    main { max-width: 860px; margin: 0 auto; padding: 0 1.5rem; }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 2rem;
+      margin-bottom: 2rem;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.04);
+    }
+    .card h2 {
+      font-size: 1.4rem;
+      margin-bottom: 1.2rem;
+      padding-bottom: 0.5rem;
+      border-bottom: 2px solid var(--border);
+      color: var(--primary);
+    }
+
+    /* ---- Hero banner image placeholder ---- */
+    .hero-banner {
+      border-radius: 12px 12px 0 0;
+      overflow: hidden;
+      margin-bottom: 2rem;
+    }
+    .hero-banner img {
+      width: 100%; display: block;
+    }
+    .hero-banner .placeholder {
+      height: 200px; background: linear-gradient(135deg, #fff 0%, #f0f0f0 100%);
+      display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 0.9rem;
+    }
+
+    /* ---- Menu grid ---- */
+    .menu-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+      gap: 1rem;
+    }
+    .menu-card {
+      background: #fafafa;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1rem;
+      text-align: center;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .menu-card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 6px 12px rgba(0,0,0,0.08);
+    }
+    .menu-card .name {
+      font-weight: 600; margin-bottom: 0.25rem;
+    }
+    .menu-card .price {
+      color: var(--primary); font-weight: 700; margin-bottom: 0.25rem; display: block;
+    }
+    .menu-card .desc {
+      font-size: 0.85rem; color: var(--muted); margin-top: 0.25rem;
+    }
+
+    /* ---- Order form ---- */
+    .order-form .form-row { margin-bottom: 1rem; }
+    .order-form label { display: block; margin-bottom: 0.5rem; font-weight: 500; }
+    .order-form input, .order-form select, .order-form textarea {
+      width: 100%; padding: 0.6rem; border: 1px solid var(--border);
+      border-radius: 6px; font-size: 1rem; transition: border-color 0.2s;
+    }
+    .order-form input:focus, .order-form select:focus, .order-form textarea:focus {
+      outline: none; border-color: var(--primary);
+    }
+    .order-form button {
+      width: 100%; padding: 0.8rem; background: var(--primary);
+      color: #fff; border: none; border-radius: 6px;
+      font-size: 1rem; font-weight: 600; cursor: pointer;
+      margin-top: 1.2rem; transition: background 0.2s;
+    }
+    .order-form button:hover { background: var(--primary-dark); }
+
+    /* ---- Info boxes ---- */
+    .info { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 1rem; }
+    .info-box { padding: 0.75rem; background: #f5f5f5; border-radius: 6px; text-align: center; }
+    .info-box strong { color: var(--primary); font-size: 1.1rem; display: block; margin-bottom: 0.25rem; }
+
+    /* ---- Footer ---- */
+    footer {
+      text-align: center; margin-top: 3rem; padding: 2rem 0;
+      color: var(--muted); font-size: 0.85rem;
+      border-top: 1px solid var(--border);
+    }
+
+    /* Reduced motion */
+    @media (prefers-reduced-motion: reduce) {
+      * { transition: none; scroll-behavior: auto; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>SJK6 CANTEEN</h1>
+  <p>Weekly Meal Pre-order</p>
+</header>
+
+<nav>
+  <ul>
+    <li><a href="#menu">Menu</a></li>
+    <li><a href="#order">Order</a></li>
+    <li><a href="#about">About</a></li>
+    <li><a href="#contact">Contact</a></li>
+  </ul>
+</nav>
+
+<main>
+
+  <!-- Hero banner (image placeholder) -->
+  <section class="hero-banner">
+    <div class="placeholder">SJK6 CANTEEN — Fresh meals daily</div>
+  </section>
+
+  <section id="menu" class="card">
+    <h2>Menu This Week</h2>
+    <div class="menu-grid">
+      <div class="menu-card">
+        <div class="name">Chicken Rice</div>
+        <div class="price">$4.50</div>
+        <div class="desc">Hainanese style, with soup</div>
+      </div>
+      <div class="menu-card">
+        <div class="name">Beef Noodles</div>
+        <div class="price">$5.00</div>
+        <div class="desc">Braised beef, egg, veggies</div>
+      </div>
+      <div class="menu-card">
+        <div class="name">Vegetarian Laksa</div>
+        <div class="price">$4.80</div>
+        <div class="desc">Coconut curry, tofu, bean sprouts</div>
+      </div>
+      <div class="menu-card">
+        <div class="name">Soto Ayam</div>
+        <div class="price">$4.50</div>
+        <div class="desc">Indonesian chicken soup, rice cake</div>
+      </div>
+      <div class="menu-card">
+        <div class="name">Plain Rice</div>
+        <div class="price">$2.00</div>
+        <div class="desc">White rice, side dishes sold separately</div>
+      </div>
+      <div class="menu-card">
+        <div class="name">Drink (Tea/Cooling)</div>
+        <div class="price">$1.00</div>
+        <div class="desc">Tea, kopi, or isotonic</div>
+      </div>
+    </div>
+  </section>
+
+  <section id="order" class="card">
+    <h2>Place Your Order</h2>
+    <p>Deadline: Every <strong>Wednesday 3pm</strong>. Delivery every <strong>Friday</strong>.</p>
+    
+    <form class="order-form" onsubmit="return false;">
+      <div class="form-row">
+        <label for="name">Name</label>
+        <input type="text" id="name" placeholder="Your full name" required>
+      </div>
+      <div class="form-row">
+        <label for="class">Class / Level</label>
+        <input type="text" id="class" placeholder="e.g. Form 1 - A" required>
+      </div>
+      <div class="form-row">
+        <label>Items</label>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.5rem;margin-top:0.5rem;">
+          <label><input type="checkbox" name="item" value="Chicken Rice"> Chicken Rice $4.50</label>
+          <label><input type="checkbox" name="item" value="Beef Noodles"> Beef Noodles $5.00</label>
+          <label><input type="checkbox" name="item" value="Vegetarian Laksa"> Veg Laksa $4.80</label>
+          <label><input type="checkbox" name="item" value="Soto Ayam"> Soto Ayam $4.50</label>
+        </div>
+      </div>
+      <div class="form-row">
+        <label for="drink">Drink</label>
+        <select id="drink">
+          <option value="">-- Select --</option>
+          <option value="Tea">Tea $1.00</option>
+          <option value="Kopi">Kopi $1.00</option>
+          <option value="Isotonic">Isotonic $1.00</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <label for="remarks">Remarks / Allergies</label>
+        <textarea id="remarks" rows="3" placeholder="e.g. No peanuts, extra chilli"></textarea>
+      </div>
+      <button type="submit">Submit Order</button>
+    </form>
+
+    <p style="margin-top:1rem;font-size:0.9rem;">After submitting, WhatsApp <a href="https://wa.me/601133272001">+60 11-3327-2001</a> to confirm payment.</p>
+  </section>
+
+  <section class="card">
+    <div class="info">
+      <div class="info-box">
+        <strong>Order Deadline</strong><br>
+        Every Wednesday 3:00 PM
+      </div>
+      <div class="info-box">
+        <strong>Delivery</strong><br>
+        Every Friday (collect from canteen)
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <p>SJK6 CANTEEN &bull; <a href="https://wa.me/601133272001">WhatsApp 客服</a> &bull; Orders via Google Apps Script form</p>
+</footer>
+
+</body>
+</html>
