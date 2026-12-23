@@ -188,6 +188,11 @@ function showTab(tab){
 // -------- Orders --------
 async function loadData(){
   if (!db) return;
+  // listen menu (real-time menu editor)
+  firebaseInit.watchMenu((list) => {
+    menuState = list;
+    renderMenu();
+  });
   // listen orders
   const unsub = firebaseInit.watchOrders((orders)=> {
     ordersState = orders;
@@ -295,6 +300,12 @@ document.getElementById('seedMenuBtn').onclick = async () => {
     setTimeout(()=>document.getElementById('menuSaveMsg').textContent='',2000);
   } catch(err){ document.getElementById('menuSaveMsg').textContent = 'Error: '+err.message; }
 };
+
+// Expose functions to window for inline onclick handlers in module script
+window.doLogin = doLogin;
+window.showTab = showTab;
+window.removeMenuItem = removeMenuItem;
+window.addMenuItem = addMenuItem;
 
 // -------- Init --------
 initApp();
