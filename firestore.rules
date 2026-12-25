@@ -50,6 +50,7 @@ service cloud.firestore {
       && request.resource.data.deadlineMs is number
       && request.resource.data.serveMidnight >= request.time.toMillis() - 14 * 86400000
       && request.resource.data.serveMidnight <= request.time.toMillis() + 14 * 86400000
+      && request.time.toMillis() <= deadlineMs(request.resource.data.serveMidnight)
       && request.resource.data.total > 0;
     }
 
