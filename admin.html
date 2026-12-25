@@ -1087,14 +1087,16 @@ $('btnSaveSchedule').addEventListener('click', async () => {
   const cutoffMinutes = (isNaN(h) ? 9 : Math.min(23, h)) * 60 + (isNaN(m) ? 0 : Math.min(59, m));
 
   try {
-    await fb.setSchedule({
-      cutoffTime: cutoffTime,
+    const scheduleObj = {
+      cutoffTime,
       daysBefore: Number($('daysBefore').value),
       cutoffMinutes,
       orderingPaused: $('orderingPaused').checked,
-      canteenWhatsApp: $('canteenWhatsApp').value.trim() || undefined,
       closedDates: schedule.closedDates || []
-    });
+    };
+    const wa = $('canteenWhatsApp').value.trim();
+    if (wa) scheduleObj.canteenWhatsApp = wa;
+    await fb.setSchedule(scheduleObj);
     showToast('Schedule saved', 'success');
   } catch (e) { showToast('Save failed: ' + e.message, 'error'); }
   finally { btn.disabled = false; btn.textContent = 'Save'; }
