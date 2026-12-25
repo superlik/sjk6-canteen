@@ -199,9 +199,29 @@
         <button type="button" class="btn ghost" id="exportCsvBtn">⬇️ CSV</button>
       </div>
 
+      <!-- Bulk actions bar -->
+      <div class="toolbar" style="margin-top:.5rem;gap:.35rem;" id="bulkBar" style="display:none;">
+        <span class="hint">Bulk actions:</span>
+        <select class="bulk-pay" style="font-size:.7rem;padding:.12rem;">
+          <option value="">Payment status</option>
+          <option value="paid">Mark Paid</option>
+          <option value="unpaid">Mark Unpaid</option>
+          <option value="waived">Mark Waived</option>
+        </select>
+        <select class="bulk-status" style="font-size:.7rem;padding:.12rem;">
+          <option value="">Order status</option>
+          <option value="confirmed">Mark Confirmed</option>
+          <option value="collected">Mark Collected</option>
+          <option value="cancelled">Mark Cancelled</option>
+        </select>
+        <button type="button" class="btn" id="bulkApplyBtn">Apply to selected</button>
+        <span id="bulkSelectedCount" class="hint">0 selected</span>
+      </div>
+
       <div style="overflow-x:auto;">
         <table>
           <thead><tr>
+            <th style="width:28px;"><input type="checkbox" id="bulkSelectAll" style="width:auto;"></th>
             <th>Time</th><th>Order</th><th>Parent</th><th>Student</th><th>Class</th><th>Items</th>
             <th>Remarks</th><th>Total</th><th>Payment</th><th>Status</th><th></th>
           </tr></thead>
@@ -589,6 +609,7 @@ function renderOrders() {
     const items = (o.items || []).map(i => `${i.name} ×${i.qty}`).join(', ');
     const tr = document.createElement('tr');
     tr.innerHTML = `
+      <td style="width:28px;"><input type="checkbox" class="row-select" data-id="${esc(o.id)}" style="width:auto;"></td>
       <td>${esc(fmtStamp(o))}<br><span class="hint">${esc(dayLabel(o))}</span></td>
       <td><strong>${esc(o.orderNo || o.id || '')}</strong></td>
       <td>${esc(o.parentName || '')}</td>
@@ -616,6 +637,10 @@ function renderOrders() {
     body.appendChild(tr);
   });
 
+  updateBulkSelectedCount();
+  const bulkBar = $('bulkBar');
+  if (bulkBar) bulkBar.style.display = list.length ? 'block' : 'none';
+
   body.querySelectorAll('.save-order').forEach(btn => {
     btn.addEventListener('click', async () => {
       const row = btn.closest('tr');
@@ -638,6 +663,67 @@ function renderOrders() {
     });
   });
 }
+
+/* ---------------- bulk order actions ---------------- */
+function selectedOrderIds() {
+  return Array.from(document.querySelectorAll('.row-select:checked'))
+    .map(cb => cb.dataset.id);
+}
+
+function updateBulkSelectedCount() {
+  const n = document.querySelectorAll('.row-select:checked').length;
+  const el = $('bulkSelectedCount');
+  if (el) el.textContent = n + ' selected';
+}
+
+$('bulkSelectAll').addEventListener('change', (e) => {
+  const checked = e.target.checked;
+  document.querySelectorAll('.row-select').forEach(cb => cb.checked = checked);
+  updateBulkSelectedCount();
+});
+
+$('bulkApplyBtn').addEventListener('click', async () => {
+  const ids = selectedOrderIds();
+  if (!ids.length) { showToast('Select orders first (checkbox column)', 'error'); return; }
+
+  const bulkPay = document.querySelector('.bulk-pay').value;
+  const bulkStatus = document.querySelector('.bulk-status').value;
+  if (!bulkPay && !bulkStatus) { showToast('Choose a payment or order status to apply', 'error'); return; }
+
+  const btn = $('bulkApplyBtn');
+  btn.disabled = true; btn.textContent = 'Applying…';
+  try {
+    const patch = {
+      statusBy: currentUser ? currentUser.email : 'admin',
+      statusAt: new Date().toISOString()
+    };
+    if (bulkPay) {
+      patch.paymentStatus = bulkPay;
+      patch.paymentBy = currentUser ? currentUser.email : 'admin';
+      patch.paymentAt = new Date().toISOString();
+      if (bulkPay === 'paid') patch.paidAt = new Date().toISOString();
+    }
+    if (bulkStatus) patch.status = bulkStatus;
+
+    let ok = 0, fail = 0;
+    for (const id of ids) {
+      try { await fb.updateOrder(id, patch); ok++; }
+      catch (e) { fail++; }
+    }
+    showToast(`Bulk update: ${ok} order${ok !== 1 ? 's' : ''} updated${fail ? `, ${fail} failed` : ''}`, fail ? 'error' : 'success');
+    $('bulkSelectAll').checked = false;
+    document.querySelectorAll('.row-select').forEach(cb => cb.checked = false);
+    updateBulkSelectedCount();
+  } catch (e) {
+    showToast('Bulk update failed: ' + e.message, 'error');
+  } finally {
+    btn.disabled = false; btn.textContent = 'Apply to selected';
+  }
+});
+
+document.addEventListener('change', (e) => {
+  if (e.target.classList && e.target.classList.contains('row-select')) updateBulkSelectedCount();
+});
 
 /* ---------------- kitchen ---------------- */
 function renderKitchen() {
